@@ -9,7 +9,7 @@
     "type": "git",
     "url": "git+https://github.com/mastermakrela/pii-model.git"
   },
-  "keywords": ["pii", "gdpr", "dsgvo", "anonymization", "german", "ner", "redaction", "browser"],
+  "keywords": ["pii", "gdpr", "dsgvo", "german", "ner", "redaction", "browser"],
   "exports": {
     ".": {
       "types": "./dist/src/index.d.ts",

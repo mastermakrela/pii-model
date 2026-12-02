@@ -5,7 +5,7 @@ The model weights (model/weights.bin) were trained on the data below. No source 
 The name list (model/gazetteer.bloom) is a Bloom filter of hashed names; the names cannot be read back out of it.
 
 Attribution (CC BY)
-- ai4privacy/pii-masking-openpii-1.5m, German rows. © 2026 Ai Suisse SA. CC BY 4.0.
+- Ai4Privacy / Ai Suisse SA: ai4privacy/pii-masking-openpii-1.5m, German rows. © 2026 Ai Suisse SA. CC BY 4.0.
   https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
   Licence: https://creativecommons.org/licenses/by/4.0/
 - Wikinews (de.wikinews.org) and its authors. CC BY 2.5.

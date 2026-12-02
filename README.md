@@ -60,18 +60,10 @@ Structured numbers are checked by checksum and format validators (IBAN mod 97, L
 names and addresses come from the model. Public figures, companies, order and invoice numbers and other dates are
 left alone on purpose.
 
-## How good it is
-
-The shipped model (v6) was scored once on a benchmark it was never trained or tuned on
-([syntriq/german-pii-benchmark](https://huggingface.co/datasets/syntriq/german-pii-benchmark), 684 documents,
-relabelled to our labelling policy): **2.3 % of the personal data stayed unmasked**. Coverage per label, in % of
-characters: PERSON 95.5, EMAIL 100, ADDRESS 99.0, ID_NUMBER 83.5, DATE_OF_BIRTH 99.2, PHONE 99.9, IBAN 100,
-PAYMENT_CARD 97.6, IP_ADDRESS 100, LICENSE_PLATE 100.
-
 ## Limits
 
 - **Names without a cue** ("Herr", "Frau", a signature, a form field) are its weakest point: a bare name in running
-  prose is missed more often than the numbers above suggest.
+  prose is missed more often than one with a cue.
 - **False alarms:** on clean text it flags something in roughly a third of documents, mostly words it takes for names,
   and number-like strings in technical logs (ports, error codes) that it takes for phone numbers.
 - **German only.** Other languages are not tested.
@@ -88,7 +80,7 @@ without share-alike; the ones that ask for credit are credited here and in [NOTI
 
 | Source | What we used | Licence | What it asks |
 |---|---|---|---|
-| [ai4privacy/pii-masking-openpii-1.5m](https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m) | German rows, the main labelled PII data | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), © 2026 Ai Suisse SA | credit |
+| [ai4privacy/pii-masking-openpii-1.5m](https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m) | German rows, the main labelled PII data | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Ai4Privacy / Ai Suisse SA (© 2026 Ai Suisse SA) | credit |
 | [Wikinews, German](https://de.wikinews.org/) | articles as everyday text | [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/), Wikinews and its authors | credit |
 | [oesterreich.gv.at](https://www.oesterreich.gv.at/) | citizen-information pages (text only) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | credit |
 | [Tatoeba](https://tatoeba.org/) | German example sentences | [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/), Tatoeba contributors | credit |
