@@ -1,0 +1,6 @@
+node_modules/
+dist/
+_site/
+# Python parity fixtures: dev and val texts from the training repo, never published
+fixtures/
+check/

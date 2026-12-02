@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>German PII masker</title>
+<link rel="preload" href="fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Fira Sans"; font-weight: 400; font-display: swap; src: url(fonts/fira-sans-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-weight: 500; font-display: swap; src: url(fonts/fira-sans-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-weight: 600; font-display: swap; src: url(fonts/fira-sans-latin-600-normal.woff2) format("woff2"); }
+@font-face {
+  font-family: "Source Serif 4"; font-weight: 200 900; font-display: swap;
+  src: url(fonts/source-serif-4-latin-wght-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Serif 4"; font-weight: 200 900; font-display: swap;
+  src: url(fonts/source-serif-4-latin-ext-wght-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  color-scheme: light dark;
+  /* office paper, black redaction tape, rubber-stamp blue */
+  --paper: light-dark(#eceff1, #111518);
+  --sheet: light-dark(#ffffff, #1a1f23);
+  --ink: light-dark(#161b1f, #e3e7ea);
+  --muted: light-dark(#535e68, #9aa5ae);
+  --rule: light-dark(#d2d8dd, #2c3338);
+  --stamp: light-dark(#2b4fa8, #9db4f5);
+  --tape: light-dark(#161b1f, #e3e7ea);
+  --tape-text: light-dark(#eceff1, #111518);
+  --bad: light-dark(#a3261b, #ff9b8e);
+  --doc: "Source Serif 4", Charter, Georgia, serif;
+  --ui: "Fira Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  accent-color: var(--stamp);
+  scrollbar-color: light-dark(#8a949c, #5d676f) var(--paper);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.5 var(--ui);
+  font-size-adjust: from-font;
+}
+::selection { background: light-dark(#c9d6f7, #2f437a); }
+button, select, textarea, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; border-radius: 3px; }
+a { color: var(--stamp); text-underline-offset: .18em; }
+h1, h2, h3 { text-wrap: balance; margin: 0; hyphens: auto; }
+p { text-wrap: pretty; }
+code { font: 500 .92em/1 var(--ui); }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 16px; }
+@media (width >= 700px) { .wrap { padding-inline: 32px; } }
+@media (width >= 1100px) { .wrap { padding-inline: 48px; } }
+
+/* header */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 18px; }
+.brand { font-weight: 600; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+.brand svg { flex: none; }
+.lang { display: flex; border: 1px solid var(--rule); border-radius: 999px; padding: 2px; background: var(--sheet); }
+.lang button {
+  border: 0; background: none; border-radius: 999px; padding: 3px 12px; cursor: pointer; color: var(--muted);
+  font-size: 14px; font-weight: 500;
+}
+.lang button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+/* hero */
+.hero { padding-block: 28px 36px; display: grid; gap: 18px; }
+@media (width >= 960px) { .hero { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: end; padding-block: 36px 44px; } }
+h1 {
+  font-size: clamp(2rem, 1.1rem + 2.9vw, 3.4rem);
+  line-height: 1.06; font-weight: 600; letter-spacing: -.025em; max-width: 21ch;
+}
+.lede { font-size: clamp(1.06rem, 1rem + .3vw, 1.2rem); line-height: 1.55; max-width: 62ch; margin: 0; color: var(--ink); }
+.lede .ph { font-size: .8em; }
+
+/* try-it */
+.desk { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (width >= 960px) { .desk { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; } }
+.examples { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; }
+.examples button {
+  background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 13px; cursor: pointer; font-size: 14.5px;
+}
+.examples button:hover { border-color: var(--muted); }
+.examples button[aria-pressed="true"] { border-color: var(--ink); background: var(--sheet); }
+
+.sheet {
+  background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px;
+  min-width: 0;
+}
+.input { display: flex; flex-direction: column; }
+textarea {
+  width: 100%; flex: 1; min-height: 15rem; resize: vertical;
+  background: transparent; border: 0; border-radius: 12px 12px 0 0; padding: 18px 20px;
+  font: 16.5px/1.65 var(--doc);
+}
+textarea:focus-visible { outline-offset: -2px; }
+@media (width >= 960px) { textarea { min-height: 28rem; } }
+.hint { margin: 0; padding: 10px 20px 12px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 13.5px; }
+
+.out { display: flex; flex-direction: column; }
+.bar {
+  display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 4px 16px;
+  border-bottom: 1px solid var(--rule); padding-inline: 10px 18px;
+}
+[role="tablist"] { display: flex; gap: 2px; overflow-x: auto; }
+[role="tab"] { flex: none; position: relative; background: none; border: 0; padding: 12px 10px 11px; cursor: pointer; color: var(--muted); font-weight: 500; }
+[role="tab"]:hover { color: var(--ink); }
+[role="tab"][aria-selected="true"] {
+  color: var(--ink);
+  &::after { content: ""; position: absolute; inset: auto 6px 0; border-bottom: 2px solid var(--stamp); }
+}
+.status { padding-block: 10px; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.status b { font-weight: 500; color: var(--ink); }
+.out[aria-busy="true"] .status { opacity: .55; }
+.error { color: var(--bad); }
+
+.panel-body { padding: 18px 20px 22px; }
+.doc { margin: 0; font: 16.5px/1.8 var(--doc); white-space: pre-wrap; overflow-wrap: anywhere; }
+.empty { color: var(--muted); }
+
+mark {
+  --h: 250;
+  color: inherit;
+  background: light-dark(oklch(92% .065 var(--h)), oklch(36% .07 var(--h)));
+  box-shadow: inset 0 -2px light-dark(oklch(55% .15 var(--h)), oklch(70% .13 var(--h)));
+  border-radius: 2px; padding: 1px 0; box-decoration-break: clone;
+  &::after {
+    content: attr(data-label);
+    font: 600 10px/1 var(--ui); letter-spacing: .01em;
+    color: light-dark(oklch(40% .13 var(--h)), oklch(82% .1 var(--h)));
+    vertical-align: super; margin-inline: 2px 1px;
+  }
+}
+.chip {
+  --h: 250; display: inline-block; width: .7em; height: .7em; border-radius: 2px; margin-inline-end: 6px;
+  background: light-dark(oklch(55% .15 var(--h)), oklch(70% .13 var(--h)));
+}
+[data-label="PERSON"] { --h: 25; }
+[data-label="ADDRESS"] { --h: 145; }
+[data-label="PHONE"] { --h: 250; }
+[data-label="EMAIL"] { --h: 205; }
+[data-label="IBAN"] { --h: 300; }
+[data-label="PAYMENT_CARD"] { --h: 340; }
+[data-label="ID_NUMBER"] { --h: 65; }
+[data-label="DATE_OF_BIRTH"] { --h: 95; }
+[data-label="IP_ADDRESS"] { --h: 180; }
+[data-label="LICENSE_PLATE"] { --h: 120; }
+
+.ph {
+  background: var(--tape); color: var(--tape-text);
+  font: 600 .78em/1 var(--ui); letter-spacing: .01em;
+  padding: .2em .38em; border-radius: 2px; box-decoration-break: clone; white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .taped .ph { animation: tape .42s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i, 0) * 35ms); }
+  @keyframes tape { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+}
+.redact-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 14px; font-size: 14px; }
+.redact-tools label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.redact-tools label[hidden] { display: none; }
+#roundtrip { color: var(--muted); }
+
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: start; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+th:last-child, td:last-child { padding-inline-end: 0; }
+th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
+.spans td.t { font-family: var(--doc); font-size: 15.5px; overflow-wrap: anywhere; min-width: calc(12ch + 12px); }
+.spans td.n, .spans td.s { white-space: nowrap; color: var(--muted); font-size: 14px; }
+.spans td.l { white-space: nowrap; font-size: 13.5px; }
+
+/* sections */
+.sec { padding-block: 72px 0; }
+@media (width >= 960px) { .sec { padding-block-start: 104px; } }
+.sec > h2, .sec-head h2 { font-size: clamp(1.45rem, 1.2rem + .9vw, 2rem); line-height: 1.15; font-weight: 600; letter-spacing: -.02em; max-width: 30ch; }
+.sec-head { display: grid; gap: 12px; margin-bottom: 32px; }
+.sec-head p { margin: 0; max-width: 64ch; color: var(--muted); font-size: 16.5px; }
+
+.proof { display: grid; gap: 0; grid-template-columns: minmax(0, 1fr); border-top: 2px solid var(--ink); margin: 0; }
+@media (width >= 820px) { .proof { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.proof div { padding: 18px 0 22px; border-bottom: 1px solid var(--rule); display: grid; gap: 6px; align-content: start; }
+@media (width >= 820px) { .proof div { padding: 20px 28px 4px 0; border-bottom: 0; } .proof div + div { padding-inline-start: 28px; border-inline-start: 1px solid var(--rule); } }
+.proof dt { font-size: clamp(2.4rem, 1.8rem + 2vw, 3.4rem); font-weight: 600; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.proof dd { margin: 0; }
+.proof .what { font-size: 17px; line-height: 1.4; max-width: 30ch; }
+.proof .src { color: var(--muted); font-size: 14px; }
+.after { margin: 28px 0 0; max-width: 68ch; font-size: 16.5px; }
+.after + .after { margin-top: 12px; }
+
+.two { display: grid; gap: 72px 56px; grid-template-columns: minmax(0, 1fr); }
+@media (width >= 960px) {
+  .two { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto auto 1fr; row-gap: 0; }
+  .two > section { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+}
+
+.facts { margin: 0; display: grid; gap: 0; border-top: 1px solid var(--rule); }
+.facts div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+.facts dt { font-weight: 600; font-size: 1.3rem; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.facts dd { margin: 0; }
+.facts dd small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+
+.labels { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 28px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); border-top: 1px solid var(--rule); }
+.labels li { padding: 13px 0 14px; border-bottom: 1px solid var(--rule); display: grid; gap: 5px; align-content: start; }
+.labels .ex { font: 16px/1.5 var(--doc); }
+.labels .desc { color: var(--muted); font-size: 14.5px; }
+.keep { margin: 20px 0 0; color: var(--muted); font-size: 15px; max-width: 68ch; }
+
+.limits { margin: 0; padding: 0; list-style: none; display: grid; gap: 0 56px; border-top: 1px solid var(--rule); }
+@media (width >= 960px) { .limits { grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 0; } .limits li:nth-child(-n + 2) { border-top: 1px solid var(--rule); } }
+.limits li { padding: 16px 0 18px; border-bottom: 1px solid var(--rule); display: grid; gap: 4px; align-content: start; }
+.limits h3 { font-size: 17.5px; font-weight: 600; letter-spacing: -.01em; }
+.limits p { margin: 0; color: var(--ink); max-width: 70ch; }
+.limits q { font-family: var(--doc); }
+
+/* runs: deliberately smaller */
+.runs { padding-bottom: 56px; }
+.runs .sec-head h2 { font-size: 1.35rem; }
+.history { font-size: 14.5px; }
+.history td, .history th { padding-block: 9px; }
+.history td.num { white-space: nowrap; text-align: end; }
+.history th.num { text-align: end; }
+.history td.run { font-weight: 600; white-space: nowrap; }
+.history td.set { color: var(--muted); white-space: nowrap; }
+.history td.change { min-width: 16rem; }
+.history tr.now td { background: light-dark(#f4f6ff, #1b2236); }
+@media (width < 700px) {
+  .history thead { display: none; }
+  .history, .history tbody { display: block; }
+  .history tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .history tr.now { background: light-dark(#f4f6ff, #1b2236); padding-inline: 8px; }
+  .history tr.now td { background: none; }
+  .history td { display: block; border: 0; padding: 0; }
+  .history td.change { grid-column: 1 / -1; min-width: 0; }
+  .history td.run { grid-row: 1; }
+  .history td.set { grid-row: 1; grid-column: 2 / -1; text-align: end; }
+  .history td.num { text-align: start; white-space: normal; }
+  .history td.num::before { content: attr(data-h); display: block; color: var(--muted); font-size: 12.5px; }
+}
+.compare-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 36px 0 18px; font-size: 14.5px; }
+.compare-tools label { display: flex; align-items: center; gap: 8px; color: var(--muted); min-width: 0; max-width: 100%; flex: 1 1 16rem; }
+.compare-tools select { flex: 1; width: 0; min-width: 0; max-width: 40rem; text-overflow: ellipsis; }
+select { background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 5px 8px; max-width: 100%; min-width: 0; }
+.btn { background: var(--ink); color: var(--paper); border: 0; border-radius: 6px; padding: 7px 14px; cursor: pointer; font-weight: 500; }
+.btn:hover { background: color-mix(in oklab, var(--ink) 85%, var(--stamp)); }
+.compare { display: grid; gap: 18px 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+.compare section { min-width: 0; border-top: 2px solid var(--ink); padding-top: 8px; }
+.compare h3 { font-size: 15px; font-weight: 600; }
+.compare .meta { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 13px; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
+.compare .meta b { color: var(--ink); font-weight: 500; }
+.compare .meta b.diff { color: var(--stamp); }
+.compare .doc { font-size: 14.5px; line-height: 1.7; }
+.compare mark.shared { background: none; box-shadow: inset 0 -1px var(--muted); &::after { color: var(--muted); font-weight: 400; } }
+
+footer { border-top: 1px solid var(--rule); padding-block: 20px 32px; color: var(--muted); font-size: 14px; }
+footer p { margin: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="brand">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="4" width="20" height="3" rx="1" fill="currentColor"/><rect x="1" y="10" width="12" height="3" rx="1" fill="currentColor"/><rect x="15" y="10" width="6" height="3" rx="1" fill="var(--stamp)"/><rect x="1" y="16" width="16" height="3" rx="1" fill="currentColor"/></svg>
+      <span data-t="brand">German PII masker</span>
+    </span>
+    <div class="lang" role="group" data-t-aria="langGroup" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true" lang="en">EN</button>
+      <button type="button" data-lang="de" aria-pressed="false" lang="de">DE</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1 data-t="h1">Mask personal data in German text before it leaves the browser.</h1>
+      <p class="lede" data-th="lede"></p>
+    </section>
+
+    <section class="desk" aria-labelledby="try-h">
+      <h2 id="try-h" data-t="tryH" hidden>Try it</h2>
+      <div class="examples" id="examples" role="group" data-t-aria="examples" aria-label="Examples"></div>
+      <div class="sheet input">
+        <textarea id="input" spellcheck="false" lang="de" data-t-aria="inputLabel" aria-label="Text to check"></textarea>
+        <p class="hint" data-th="hint"></p>
+      </div>
+      <div class="sheet out" id="out" aria-busy="false">
+        <div class="bar">
+          <div role="tablist" data-t-aria="views" aria-label="Views">
+            <button type="button" role="tab" id="tab-highlight" aria-selected="true" data-t="tabFound">Found</button>
+            <button type="button" role="tab" id="tab-redact" aria-selected="false" tabindex="-1" data-t="tabMasked">Masked</button>
+            <button type="button" role="tab" id="tab-spans" aria-selected="false" tabindex="-1" data-t="tabList">List</button>
+          </div>
+          <div class="status" id="status" aria-live="polite"></div>
+        </div>
+        <div role="tabpanel" aria-labelledby="tab-highlight" id="p-highlight"><div class="panel-body"><p class="doc" id="highlight" lang="de"></p></div></div>
+        <div role="tabpanel" aria-labelledby="tab-redact" id="p-redact" hidden>
+          <div class="panel-body">
+            <div class="redact-tools">
+              <label><input type="checkbox" id="restore"> <span data-t="restore">Show restored text</span></label>
+              <label id="shared-wrap" hidden><input type="checkbox" id="shared" checked> <span data-t="shared">One numbering for all documents</span></label>
+              <span id="roundtrip"></span>
+            </div>
+            <p class="doc" id="redact" lang="de"></p>
+          </div>
+        </div>
+        <div role="tabpanel" aria-labelledby="tab-spans" id="p-spans" hidden>
+          <div class="panel-body table-wrap" tabindex="0" role="region" data-t-aria="tabList" aria-label="List">
+            <table class="spans">
+              <thead><tr><th data-t="thLabel">Label</th><th data-t="thText">Text</th><th data-t="thChars">Characters</th><th data-t="thSource">Found by</th></tr></thead>
+              <tbody id="spans"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" aria-labelledby="proof-h">
+      <div class="sec-head">
+        <h2 id="proof-h" data-t="proofH">Tested once, on texts it had never seen</h2>
+        <p data-t="proofIntro"></p>
+      </div>
+      <dl class="proof">
+        <div><dt data-f="leak"></dt><dd class="what" data-t="leakWhat"></dd><dd class="src" data-t="leakSrc"></dd></div>
+        <div><dt data-f="alarms"></dt><dd class="what" data-t="alarmsWhat"></dd><dd class="src" data-t="alarmsSrc"></dd></div>
+        <div><dt data-f="flagged"></dt><dd class="what" data-t="flaggedWhat"></dd><dd class="src" data-t="flaggedSrc"></dd></div>
+      </dl>
+      <p class="after" data-t="proofAfter"></p>
+      <p class="after" data-t="proofMeaning"></p>
+    </section>
+
+    <div class="two sec">
+      <section aria-labelledby="size-h">
+        <div class="sec-head"><h2 id="size-h" data-t="sizeH">Small enough to ship with a web page</h2></div>
+        <dl class="facts">
+          <div><dt data-f="int8"></dt><dd><span data-t="int8What"></span><small data-t="int8Src"></small></dd></div>
+          <div><dt data-f="download"></dt><dd><span data-t="downloadWhat"></span><small data-t="downloadSrc"></small></dd></div>
+          <div><dt data-f="tenPages"></dt><dd><span data-t="speedWhat"></span><small data-t="speedSrc"></small></dd></div>
+          <div><dt data-f="parity"></dt><dd><span data-t="parityWhat"></span><small data-t="paritySrc"></small></dd></div>
+        </dl>
+        <p class="keep" data-t="thisPage"></p>
+      </section>
+
+      <section aria-labelledby="labels-h">
+        <div class="sec-head"><h2 id="labels-h" data-t="labelsH">Ten kinds of personal data</h2></div>
+        <ul class="labels" id="labels"></ul>
+        <p class="keep" data-t="keep"></p>
+      </section>
+    </div>
+
+    <section class="sec" aria-labelledby="limits-h">
+      <div class="sec-head"><h2 id="limits-h" data-t="limitsH">What it still gets wrong</h2></div>
+      <ul class="limits">
+        <li><h3 data-t="lim1H"></h3><p data-th="lim1"></p></li>
+        <li><h3 data-t="lim2H"></h3><p data-t="lim2"></p></li>
+        <li><h3 data-t="lim3H"></h3><p data-t="lim3"></p></li>
+        <li><h3 data-t="lim4H"></h3><p data-t="lim4"></p></li>
+        <li><h3 data-t="lim5H"></h3><p data-t="lim5"></p></li>
+      </ul>
+    </section>
+
+    <section class="sec runs" aria-labelledby="runs-h">
+      <div class="sec-head">
+        <h2 id="runs-h" data-t="runsH">Earlier runs</h2>
+        <p data-t="runsIntro"></p>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" data-t-aria="runsH" aria-label="Earlier runs">
+        <table class="history">
+          <thead><tr><th data-t="thRun">Run</th><th data-t="thChange">What changed</th><th data-t="thSet">Scored on</th><th class="num" data-t="thLeak">Leak</th><th class="num" data-t="thAlarms">Alarms per 10 pages</th><th class="num" data-t="thFlagged">Clean files flagged</th></tr></thead>
+          <tbody id="history"></tbody>
+        </table>
+      </div>
+      <div class="compare-tools">
+        <button type="button" class="btn" id="compare-run" data-t="compareRun">Compare all runs on this text</button>
+        <label><span data-t="diffAgainst">Diff against</span> <select id="model"></select></label>
+        <span class="status" id="compare-status" aria-live="polite"></span>
+      </div>
+      <div class="compare" id="compare"></div>
+    </section>
+  </main>
+
+  <footer><p data-th="footer"></p></footer>
+</div>
+
+<script>
+// Every figure on the page, as the reports state it. Both languages format from here.
+const N = {
+  // V3_REPORT.md "Test" (scored once, 2026-11-22), artifacts/v3plan/test_v5.md
+  leak: 3.2, devLeak: 3.2, alarms: 13.0, devAlarms: 16.8, flagged: 30.5, flaggedN: 71, flaggedOf: 233, devFlagged: 33.1,
+  testV2Leak: 1.3, testOldLeak: 2.1, testPersonAlarms: 6.3,
+  // V3_REPORT.md "Browser port" and "Result"
+  int8: 2.7, download: 3.2, tenPages: 0.8, parity: 1113,
+  // V3_REPORT.md "Still weak": synth4_val (forms, a validation set), validators alone on dev_v3_clean, alarm spans by label
+  formsLeak: 8.8, v4FormsLeak: 7.0, validatorAlarms: 0.7, personSpans: 86, idSpans: 37,
+  // REQUIREMENTS.md
+  target: 0.2,
+};
+// Each round on the set its report used (MVP_REPORT, V2_REPORT, ROUND3/V3_REPORT). v3 = s12 at 3.0% leak, two seeds.
+const HISTORY = [
+  // [values, decimals]: printed with exactly the decimals the report used
+  { run: "MVP", set: "test_v2", leak: [[2.5], 1], alarms: [[137.1], 1], flagged: [[95.3], 1] },
+  { run: "v2", set: "test_v2", leak: [[3.1], 1], alarms: [[23.4], 1], flagged: [[54.2], 1] },
+  { run: "v3", set: "dev_v3", leak: [[4.7, 5.0], 1], alarms: [[72, 109], 0], flagged: [[66, 79], 0] },
+  { run: "v4", set: "dev_v3", leak: [[4.9], 1], alarms: [[19.0], 1], flagged: [[35.1], 1] },
+  { run: "v5", set: "test_v3", leak: [[3.2], 1], alarms: [[13.0], 1], flagged: [[30.5], 1], now: true },
+];
+const LABELS = [
+  ["PERSON", "Henrike Weißenfels"], ["ADDRESS", "Kastanienallee 41, 10435 Berlin"], ["EMAIL", "h.weissenfels@web.de"],
+  ["PHONE", "030 4471 2398"], ["DATE_OF_BIRTH", "14.02.1987"], ["ID_NUMBER", "45 803 371 295"], ["IBAN", "DE89 3704 0044 0532 0130 00"],
+  ["PAYMENT_CARD", "4539 1488 0343 6467"], ["LICENSE_PLATE", "B-MK 4721"], ["IP_ADDRESS", "192.168.178.24"],
+];
+
+const T = {
+  en: {
+    title: "German PII masker", brand: "German PII masker", langGroup: "Language",
+    h1: "Mask personal data in German text before it leaves the browser.",
+    lede: "Whatever you send to an AI provider, the provider sees. This small model finds names, addresses, IBANs and seven other kinds of personal data in German text and swaps them for placeholders like <span class=\"ph\">[PERSON_1]</span>. The mapping stays in the browser, so the provider’s answer can be turned back into the real names.",
+    tryH: "Try it", examples: "Examples", inputLabel: "Text to check",
+    hint: "Separate documents with a line of three dashes (<code>---</code>).",
+    views: "Views", tabFound: "Found", tabMasked: "Masked", tabList: "List",
+    restore: "Show restored text", shared: "One numbering for all documents",
+    roundtripOk: "Restored text matches the input", roundtripBad: "Restored text differs from the input",
+    thLabel: "Label", thText: "Text", thChars: "Characters", thSource: "Found by", model: "model", validator: "validator",
+    noText: "No text", noSpans: "Nothing found", running: "Running…",
+    statusBrowser: "{n} found in {ms}, in this browser", statusServer: "{n} found in {ms}, on the local server",
+    loaded: "Model loaded in {ms}", workerFailed: "The in-browser model did not load ({err}).",
+    proofH: "Tested once, on texts it had never seen",
+    proofIntro: "The test texts were written by AI writers for this project, in the style of real user files, and stayed sealed until the model was final. They were scored once, on 22 November 2026.",
+    leakWhat: "of personal-data characters stay visible after masking", leakSrc: "test_v3_pii. Dev set: {devLeak}.",
+    alarmsWhat: "false alarms per 10 pages of text without personal data", alarmsSrc: "test_v3_clean, a page is 3,000 characters. Dev set: {devAlarms}.",
+    flaggedWhat: "of files without personal data get at least one false alarm", flaggedSrc: "{flaggedN} of {flaggedOf} files in test_v3_clean. Dev set: {devFlagged}.",
+    proofAfter: "The test numbers match the dev numbers, so the dev numbers were not over-tuned. On two older test sets that earlier rounds had already used, {testV2Leak} (test_v2) and {testOldLeak} (test_old) of personal-data characters stay visible.",
+    proofMeaning: "So the masker catches most personal data, but about a third of clean files still get an alarm. It is a first pass the user checks: show the masked text before sending, so they can fix it.",
+    sizeH: "Small enough to ship with a web page",
+    int8What: "model weights, stored as 8-bit integers", int8Src: "Two trained copies, averaged when they run.",
+    downloadWhat: "total download, with the name list", downloadSrc: "The name list ships as Bloom filters (262 KB); Python looks it up in the same filters, so the tags match.",
+    speedWhat: "for 10 pages, in a Web Worker", speedSrc: "Checked in Chrome. Not yet tried in Firefox or Safari.",
+    parityWhat: "texts give the same tags, spans and masked text in the browser as in Python", paritySrc: "TypeScript with no runtime library: a hand-written forward pass.",
+    thisPage: "The box at the top runs in this browser. Neither the text nor the mapping leaves it.",
+    labelsH: "Ten kinds of personal data",
+    desc: {
+      PERSON: "Names of people, without titles", ADDRESS: "Street and number, postcode and city; company addresses too",
+      EMAIL: "Every e-mail address, company ones like info@ too", PHONE: "Phone numbers, but not service hotlines like 0800",
+      DATE_OF_BIRTH: "Birth dates; other dates stay", ID_NUMBER: "Tax ID and tax number, social security, ID card, passport, driving licence",
+      IBAN: "Every IBAN, checked by its checksum", PAYMENT_CARD: "Full card numbers, checked by the Luhn rule",
+      LICENSE_PLATE: "Number plates", IP_ADDRESS: "IPv4 and IPv6 addresses",
+    },
+    keep: "Left as they are, to keep the context: company names, service hotlines, order and invoice numbers, other dates, ages and cities on their own.",
+    limitsH: "What it still gets wrong",
+    lim1H: "Names without a cue",
+    lim1: "In <q lang=\"de\">Klaus Wald hat angerufen</q> nothing around the name says it is one: no “Herr”, no “Name:”, no greeting. That is still the hard case, and names are still the largest source of leaked characters.",
+    lim2H: "Forms and tables leak more",
+    lim2: "On the generated forms and tables (synth4_val, a validation set), {formsLeak} of personal-data characters stay visible, against {v4FormsLeak} for v4.",
+    lim3H: "Most false alarms come from the model, names most of all",
+    lim3: "The checksum and format rules alone raise {validatorAlarms} alarms per 10 pages on the new dev texts. The rest comes from the model, and its alarm spans there are mostly PERSON ({personSpans}), then ID_NUMBER ({idSpans}), ADDRESS (10), PHONE (8) and PAYMENT_CARD (8). On the test texts, {testPersonAlarms} of the {alarms} alarms per 10 pages are names.",
+    lim4H: "The alarm target is out of reach",
+    lim4: "The first requirement was at most {target} false alarms per 10 pages, because one alarm every 50 pages already flags one 10-page file in five. The checksum and format rules alone exceed that, so the masker cannot block or mask without the user looking.",
+    lim5H: "Indirect clues are out of scope",
+    lim5: "“The only dentist in X” points to a person without naming them. Masking is data minimisation, not a guarantee.",
+    runsH: "Earlier runs",
+    runsIntro: "Each round is shown on the set its report used. The sets changed between rounds, so read each row on its own, not as one line.",
+    thRun: "Run", thChange: "What changed", thSet: "Scored on", thLeak: "Leak", thAlarms: "Alarms per 10 pages", thFlagged: "Clean files flagged",
+    change: {
+      MVP: "First model: hashed word features, dilated convolutions, checksum rules",
+      v2: "Training on long stretches of real text without personal data; name list",
+      v3: "Everyday text (news, sentences, admin pages) as clean filler. Not scored on test",
+      v4: "Names in sentences and news marked, company phones are PHONE, two seeds averaged, full name list. Dev only",
+      v5: "Chat texts, street rule, two-anchor bias",
+    },
+    compareRun: "Compare all runs on this text", diffAgainst: "Diff against",
+    spans1: "span", spansN: "spans", notAll: "not found by all", vs: "vs {name}",
+    server: "server {ms}", roundTrip: "round trip {ms}", nModels: "{n} runs, round trip {ms}",
+    footer: "Use at your own risk: no system finds all personal data, so check the masked text before you pass it on. Numbers from the training reports. MIT licence; the training sources and their licences are listed in the <a href=\"https://github.com/mastermakrela/pii-model#sources-and-licences\">README</a>.",
+  },
+  de: {
+    title: "PII-Maskierer für Deutsch", brand: "PII-Maskierer für Deutsch", langGroup: "Sprache",
+    h1: "Personenbezogene Daten in deutschen Texten maskieren, bevor sie den Browser verlassen.",
+    lede: "Was an einen KI-Anbieter geht, sieht der Anbieter. Dieses kleine Modell findet Namen, Anschriften, IBANs und sieben weitere Arten personenbezogener Daten in deutschen Texten und ersetzt sie durch Platzhalter wie <span class=\"ph\">[PERSON_1]</span>. Die Zuordnung bleibt im Browser, so lässt sich die Antwort des Anbieters wieder mit den echten Namen lesen.",
+    tryH: "Ausprobieren", examples: "Beispiele", inputLabel: "Zu prüfender Text",
+    hint: "Dokumente mit einer Zeile aus drei Strichen trennen (<code>---</code>).",
+    views: "Ansichten", tabFound: "Gefunden", tabMasked: "Maskiert", tabList: "Liste",
+    restore: "Wiederhergestellten Text zeigen", shared: "Eine Nummerierung für alle Dokumente",
+    roundtripOk: "Wiederhergestellter Text entspricht der Eingabe", roundtripBad: "Wiederhergestellter Text weicht von der Eingabe ab",
+    thLabel: "Label", thText: "Text", thChars: "Zeichen", thSource: "Gefunden von", model: "Modell", validator: "Prüfregel",
+    noText: "Kein Text", noSpans: "Nichts gefunden", running: "Läuft…",
+    statusBrowser: "{n} Funde in {ms}, in diesem Browser", statusServer: "{n} Funde in {ms}, auf dem lokalen Server",
+    loaded: "Modell geladen in {ms}", workerFailed: "Das Modell im Browser ließ sich nicht laden ({err}).",
+    proofH: "Einmal getestet, an Texten, die es nie gesehen hatte",
+    proofIntro: "Die Testtexte schrieben KI-Autoren für dieses Projekt, im Stil echter Nutzerdateien. Sie blieben versiegelt, bis das Modell fertig war, und wurden einmal ausgewertet, am 22. November 2026.",
+    leakWhat: "der Zeichen personenbezogener Daten bleiben nach dem Maskieren sichtbar", leakSrc: "test_v3_pii. Dev-Set: {devLeak}.",
+    alarmsWhat: "Fehlalarme je 10 Seiten Text ohne personenbezogene Daten", alarmsSrc: "test_v3_clean, eine Seite hat 3.000 Zeichen. Dev-Set: {devAlarms}.",
+    flaggedWhat: "der Dateien ohne personenbezogene Daten bekommen mindestens einen Fehlalarm", flaggedSrc: "{flaggedN} von {flaggedOf} Dateien in test_v3_clean. Dev-Set: {devFlagged}.",
+    proofAfter: "Die Testwerte stimmen mit den Dev-Werten überein, die Dev-Werte waren also nicht überangepasst. Auf zwei älteren Testsets, die frühere Runden schon genutzt hatten, bleiben {testV2Leak} (test_v2) und {testOldLeak} (test_old) der Zeichen sichtbar.",
+    proofMeaning: "Der Maskierer erwischt also die meisten personenbezogenen Daten, aber etwa jede dritte saubere Datei bekommt noch einen Alarm. Er ist ein erster Durchgang, den der Nutzer prüft: den maskierten Text vor dem Senden zeigen, damit er ihn korrigieren kann.",
+    sizeH: "Klein genug für eine Webseite",
+    int8What: "Modellgewichte, als 8-Bit-Ganzzahlen gespeichert", int8Src: "Zwei trainierte Kopien, beim Ausführen gemittelt.",
+    downloadWhat: "Download insgesamt, mit der Namensliste", downloadSrc: "Die Namensliste kommt als Bloom-Filter (262 KB); Python schlägt in denselben Filtern nach, die Tags stimmen also überein.",
+    speedWhat: "für 10 Seiten, in einem Web Worker", speedSrc: "In Chrome geprüft. In Firefox und Safari noch nicht ausprobiert.",
+    parityWhat: "Texte ergeben im Browser dieselben Tags, Spans und maskierten Texte wie in Python", paritySrc: "TypeScript ohne Laufzeitbibliothek: ein handgeschriebener Forward-Pass.",
+    thisPage: "Das Feld oben läuft in diesem Browser. Weder der Text noch die Zuordnung verlassen ihn.",
+    labelsH: "Zehn Arten personenbezogener Daten",
+    desc: {
+      PERSON: "Namen von Menschen, ohne Titel", ADDRESS: "Straße und Hausnummer, PLZ und Ort; auch Firmenanschriften",
+      EMAIL: "Jede E-Mail-Adresse, auch Firmenadressen wie info@", PHONE: "Telefonnummern, aber keine Service-Hotlines wie 0800",
+      DATE_OF_BIRTH: "Geburtsdaten; andere Daten bleiben", ID_NUMBER: "Steuer-ID und Steuernummer, Sozialversicherung, Ausweis, Pass, Führerschein",
+      IBAN: "Jede IBAN, per Prüfsumme geprüft", PAYMENT_CARD: "Vollständige Kartennummern, per Luhn-Regel geprüft",
+      LICENSE_PLATE: "Kfz-Kennzeichen", IP_ADDRESS: "IPv4- und IPv6-Adressen",
+    },
+    keep: "Bleiben stehen, damit der Kontext erhalten bleibt: Firmennamen, Service-Hotlines, Bestell- und Rechnungsnummern, andere Daten, Altersangaben und Orte allein.",
+    limitsH: "Was noch nicht klappt",
+    lim1H: "Namen ohne Hinweis",
+    lim1: "In <q lang=\"de\">Klaus Wald hat angerufen</q> zeigt nichts um den Namen herum, dass es einer ist: kein „Herr“, kein „Name:“, keine Anrede. Das bleibt der schwierige Fall, und Namen sind weiter die größte Quelle sichtbar gebliebener Zeichen.",
+    lim2H: "Bei Formularen und Tabellen bleibt mehr sichtbar",
+    lim2: "Auf den erzeugten Formularen und Tabellen (synth4_val, ein Validierungsset) bleiben {formsLeak} der Zeichen sichtbar, bei v4 waren es {v4FormsLeak}.",
+    lim3H: "Die meisten Fehlalarme kommen vom Modell, am häufigsten bei Namen",
+    lim3: "Die Prüfsummen- und Formatregeln allein lösen {validatorAlarms} Alarme je 10 Seiten auf den neuen Dev-Texten aus. Der Rest kommt vom Modell, und seine Alarm-Spans sind dort meist PERSON ({personSpans}), dann ID_NUMBER ({idSpans}), ADDRESS (10), PHONE (8) und PAYMENT_CARD (8). Auf den Testtexten sind {testPersonAlarms} der {alarms} Alarme je 10 Seiten Namen.",
+    lim4H: "Das Alarm-Ziel ist außer Reichweite",
+    lim4: "Die erste Anforderung waren höchstens {target} Fehlalarme je 10 Seiten, denn schon ein Alarm alle 50 Seiten markiert jede fünfte 10-seitige Datei. Die Prüfsummen- und Formatregeln allein liegen darüber, also kann der Maskierer nicht sperren oder maskieren, ohne dass der Nutzer hinsieht.",
+    lim5H: "Indirekte Hinweise sind nicht abgedeckt",
+    lim5: "„Die einzige Zahnärztin in X“ zeigt auf eine Person, ohne sie zu nennen. Maskieren ist Datenminimierung, keine Garantie.",
+    runsH: "Frühere Läufe",
+    runsIntro: "Jede Runde steht mit dem Set, das ihr Bericht nutzte. Die Sets wechselten zwischen den Runden, also jede Zeile für sich lesen, nicht als eine Kurve.",
+    thRun: "Lauf", thChange: "Was sich änderte", thSet: "Bewertet auf", thLeak: "Leck", thAlarms: "Alarme je 10 Seiten", thFlagged: "Saubere Dateien markiert",
+    change: {
+      MVP: "Erstes Modell: gehashte Wortmerkmale, dilatierte Faltungen, Prüfsummenregeln",
+      v2: "Training auf langen echten Texten ohne personenbezogene Daten; Namensliste",
+      v3: "Alltagstexte (Nachrichten, Sätze, Behördenseiten) als sauberer Füllstoff. Nicht auf Test bewertet",
+      v4: "Namen in Sätzen und Nachrichten markiert, Firmentelefonnummern sind PHONE, zwei Seeds gemittelt, volle Namensliste. Nur Dev",
+      v5: "Chat-Texte, Straßenregel, Bias mit zwei Ankern",
+    },
+    compareRun: "Alle Läufe auf diesem Text vergleichen", diffAgainst: "Vergleichen mit",
+    spans1: "Span", spansN: "Spans", notAll: "nicht von allen gefunden", vs: "ggü. {name}",
+    server: "Server {ms}", roundTrip: "Hin und zurück {ms}", nModels: "{n} Läufe, hin und zurück {ms}",
+    footer: "Nutzung auf eigenes Risiko: Kein System findet alle personenbezogenen Daten, also den maskierten Text prüfen, bevor er weitergeht. Zahlen aus den Trainingsberichten. MIT-Lizenz; die Trainingsquellen und ihre Lizenzen stehen in der <a href=\"https://github.com/mastermakrela/pii-model#sources-and-licences\">README</a>.",
+  },
+};
+
+const EXAMPLES = [
+  [{ en: "Letter", de: "Brief" }, `Betreff: Ihre Kündigung vom 12. März
+
+Sehr geehrte Frau Weißenfels,
+
+vielen Dank für Ihr Schreiben. Wir bestätigen die Kündigung Ihres Vertrags zum 30.06. Bitte prüfen Sie Ihre Angaben:
+
+Name: Henrike Weißenfels
+Geboren am 14.02.1987
+Anschrift: Kastanienallee 41, 10435 Berlin
+Telefon: 030 4471 2398
+E-Mail: h.weissenfels@web.de
+IBAN: DE89 3704 0044 0532 0130 00
+
+Das Restguthaben überweisen wir innerhalb von 14 Tagen.
+
+Mit freundlichen Grüßen
+Jonas Albrecht
+Kundenservice`],
+  [{ en: "Table", de: "Tabelle" }, `Mitgliedsnr.;Vorname;Nachname;Geburtsdatum;Straße;PLZ;Ort;Telefon;E-Mail
+2024-118734;Mehmet;Kaya;03.09.1979;Am Hirschgraben 7;60311;Frankfurt am Main;+49 176 3348 9021;mehmet.kaya79@gmx.de
+2024-118735;Sabine;Lorenz-Hahn;21.11.1992;Wiesenweg 2a;79098;Freiburg im Breisgau;0761 5530 128;s.lorenzhahn@mailbox.org
+2024-118736;Tobias;Engel;07.05.1968;Hauptstr. 115;01067;Dresden;0351 8821 4470;t.engel@outlook.de`],
+  [{ en: "Support chat", de: "Support-Chat" }, `[09:41] Kundin: Hallo, mein Paket ist nicht angekommen 😕
+[09:42] Support (Lea): Das tut mir leid! Können Sie mir Ihre Bestellnummer und die Lieferadresse nennen?
+[09:43] Kundin: Bestellnr. 40028815, geliefert werden sollte an Nora Behrendt, Sophienstraße 3, 04109 Leipzig
+[09:43] Kundin: Ich bin unter 0341 9927 4410 erreichbar oder per Mail an nora.b@t-online.de 🙏
+[09:45] Support (Lea): Danke, Frau Behrendt! Ich habe einen Nachforschungsauftrag gestartet.`],
+  [{ en: "News", de: "Nachricht" }, `Hamburg. Bundesverkehrsministerin Karla Wendt hat am Dienstag den neuen Containerterminal im Hafen eröffnet. Betreiber ist die Nordkai Logistik GmbH mit Sitz Am Sandtorkai 52, 20457 Hamburg. Die Ministerin sprach von einem „wichtigen Signal für den Standort“. Der Bau hatte rund 280 Millionen Euro gekostet und drei Jahre gedauert. Im kommenden Jahr sollen am Terminal bis zu 1,2 Millionen Container umgeschlagen werden.`],
+  [{ en: "Card and tax ID", de: "Karte und Steuer-ID" }, `Hallo zusammen,
+
+für die Erstattung brauche ich noch Folgendes von euch: Meine Steuer-ID ist 45 803 371 295. Die Kaution bitte auf die Kreditkarte 4539 1488 0343 6467 (gültig bis 08/28) zurückbuchen, nicht aufs Konto.
+
+Danke und viele Grüße
+Paul Riedel`],
+  [{ en: "HR file", de: "Personalakte" }, `Eingangsbestätigung Bewerbung
+Bewerberin: Jana Krüger, geb. 02.06.1990
+E-Mail: jana.krueger@posteo.de
+---
+Gesprächsnotiz vom 14.10.
+Teilnehmer: Markus Brandt (Teamleiter), Jana Krüger
+Herr Brandt empfiehlt eine Einstellung. Frau Krüger kann zum 01.01. anfangen.
+---
+Arbeitsvertrag
+zwischen der Nordlicht Software GmbH und Frau Jana Krüger, Lindenstraße 8, 24103 Kiel.
+Gehalt wird auf das Konto DE89 3704 0044 0532 0130 00 überwiesen.`],
+];
+
+const $ = (id) => document.getElementById(id);
+const input = $("input"), modelSel = $("model"), out = $("out");
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+let lang = "en", models = [], last = null, seq = 0, cseq = 0, compareOn = false, compareResults = null, loadMs = null;
+
+// --- language -------------------------------------------------------------------------------------------------
+const num = (v, d) => new Intl.NumberFormat(lang, { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+const pct = (v) => new Intl.NumberFormat(lang, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v / 100);
+const range = ([[a, b], d], percent) => {
+  const f = new Intl.NumberFormat(lang, { style: percent ? "percent" : "decimal", minimumFractionDigits: d, maximumFractionDigits: d });
+  const k = percent ? 100 : 1;
+  return b === undefined ? f.format(a / k) : f.formatRange(a / k, b / k);
+};
+const fmtMs = (ms) => (ms < 10 ? num(ms, 1) : num(Math.round(ms), 0)) + " ms";
+const fmtMB = (b) => num(b / 1e6, 1) + " MB";
+function facts() {
+  return {
+    leak: pct(N.leak), devLeak: pct(N.devLeak), alarms: num(N.alarms, 1), devAlarms: num(N.devAlarms, 1), flagged: pct(N.flagged),
+    flaggedN: N.flaggedN, flaggedOf: N.flaggedOf, devFlagged: pct(N.devFlagged), testV2Leak: pct(N.testV2Leak), testOldLeak: pct(N.testOldLeak),
+    testPersonAlarms: num(N.testPersonAlarms, 1), int8: num(N.int8, 1) + " MB", download: num(N.download, 1) + " MB",
+    tenPages: (lang === "de" ? "ca. " : "about ") + num(N.tenPages, 1) + " s", parity: num(N.parity, 0),
+    formsLeak: pct(N.formsLeak), v4FormsLeak: pct(N.v4FormsLeak), validatorAlarms: num(N.validatorAlarms, 1),
+    personSpans: N.personSpans, idSpans: N.idSpans, target: num(N.target, 1),
+  };
+}
+const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (m, k) => k in vars ? vars[k] : m);
+const t = (key, vars = {}) => fill(T[lang][key] ?? T.en[key] ?? key, { ...facts(), ...vars });
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.title = t("title");
+  for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.dataset.t);
+  for (const e of document.querySelectorAll("[data-th]")) e.innerHTML = t(e.dataset.th);  // trusted strings from T only
+  for (const e of document.querySelectorAll("[data-t-aria]")) e.setAttribute("aria-label", t(e.dataset.tAria));
+  const f = facts();
+  for (const e of document.querySelectorAll("[data-f]")) e.textContent = f[e.dataset.f];
+  for (const b of document.querySelectorAll("[data-lang]")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+  [...$("examples").children].forEach((b, i) => (b.textContent = EXAMPLES[i][0][lang]));
+  $("labels").replaceChildren(...LABELS.map(([label, ex]) => {
+    const m = el("mark", { textContent: ex }); m.dataset.label = label;
+    return el("li", {}, el("span", { className: "ex", lang: "de" }, m), el("span", { className: "desc", textContent: T[lang].desc[label] }));
+  }));
+  $("history").replaceChildren(...HISTORY.map((h) => el("tr", { className: h.now ? "now" : "" },
+    el("td", { className: "run", textContent: h.run }), el("td", { className: "change", textContent: T[lang].change[h.run] }),
+    el("td", { className: "set", textContent: h.set }), el("td", { className: "num", textContent: range(h.leak, true) }),
+    el("td", { className: "num", textContent: range(h.alarms) }), el("td", { className: "num", textContent: range(h.flagged, true) }))));
+  for (const tr of $("history").children) [...tr.querySelectorAll(".num")].forEach((td, i) => (td.dataset.h = t(["thLeak", "thAlarms", "thFlagged"][i])));
+  renderModelMenu();
+  render();
+  renderStatus();
+  if (compareResults) renderCompare();
+}
+function setLang(l) {
+  lang = l;
+  try { localStorage.setItem("pii-demo-lang", l); } catch {}
+  applyLang();
+}
+
+// --- helpers --------------------------------------------------------------------------------------------------
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+}
+// Offsets from both engines count code points; JS strings index UTF-16 units, so slice over Array.from(text).
+// shared: span keys drawn faint so the disagreements stand out.
+const spanKey = (s) => `${s.start}:${s.end}:${s.label}`;
+function highlighted(r, shared) {
+  const chars = Array.from(r.text), frag = document.createDocumentFragment();
+  let pos = 0;
+  for (const s of r.spans) {
+    frag.append(chars.slice(pos, s.start).join(""));
+    const m = el("mark", { textContent: chars.slice(s.start, s.end).join(""), title: `${s.label} (${t(s.source)}) ${s.start}–${s.end}` });
+    m.dataset.label = s.label;
+    if (shared?.has(spanKey(s))) m.className = "shared";
+    frag.append(m);
+    pos = s.end;
+  }
+  frag.append(chars.slice(pos).join(""));
+  return frag;
+}
+
+// --- engines --------------------------------------------------------------------------------------------------
+// The try-it box runs the shipped model in a Web Worker; if it cannot load, a local server (the training repo's demo/server.py) takes over.
+let worker = null, wseq = 0, engine = "browser", workerError = null;
+const wpending = new Map();
+function useServer(err) {
+  engine = "server";
+  workerError = String(err?.message ?? err ?? "error");
+  for (const p of wpending.values()) p.reject(new Error(workerError));
+  wpending.clear();
+}
+try {
+  worker = new Worker("dist/worker.js");
+  worker.onmessage = (e) => {
+    const p = wpending.get(e.data.id);
+    if (!p) return;
+    wpending.delete(e.data.id);
+    if (e.data.error) p.reject(new Error(e.data.error.split("\n")[0])); else p.resolve(e.data);
+  };
+  worker.onerror = (e) => { e.preventDefault(); useServer(e.message || "worker error"); };
+} catch (e) { useServer(e); }
+const viaWorker = (text, shared) => new Promise((resolve, reject) => {
+  const id = ++wseq;
+  wpending.set(id, { resolve, reject });
+  worker.postMessage({ id, text, shared });
+});
+async function post(text, model, shared = $("shared").checked) {
+  const t0 = performance.now();
+  const res = await fetch("detect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, model, shared }) });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return { ...body, rt: performance.now() - t0 };
+}
+
+// --- try-it ---------------------------------------------------------------------------------------------------
+let statusState = null;  // re-rendered on language change
+function renderStatus() {
+  const s = $("status"), st = statusState;
+  if (!st) return s.replaceChildren();
+  if (st.error) return s.replaceChildren(el("span", { className: "error", textContent: st.error }));
+  const line = t(st.where === "browser" ? "statusBrowser" : "statusServer", { n: st.n, ms: fmtMs(st.ms) });
+  s.replaceChildren(line);
+  s.title = st.where === "browser" && loadMs != null ? t("loaded", { ms: fmtMs(loadMs) }) : workerError ? t("workerFailed", { err: workerError }) : "";
+  if (workerError) s.append(el("br"), el("span", { className: "error", textContent: t("workerFailed", { err: workerError }) }));
+}
+
+function render() {
+  const r = last;
+  if (!r) return;
+  $("highlight").replaceChildren(r.text ? highlighted(r) : el("span", { className: "empty", textContent: t("noText") }));
+  const red = $("redact");
+  if ($("restore").checked) { red.classList.remove("taped"); red.replaceChildren(r.restored); }
+  else {
+    let i = 0;
+    red.replaceChildren(...r.masked.split(/(\[[A-Z_]+_\d+\])/).map((p, k) => {
+      if (!(k % 2)) return p;
+      const s = el("span", { className: "ph", textContent: p });
+      s.style.setProperty("--i", String(i++));
+      return s;
+    }));
+  }
+  $("roundtrip").textContent = t(r.roundtrip ? "roundtripOk" : "roundtripBad");
+  $("roundtrip").classList.toggle("error", !r.roundtrip);
+  $("spans").replaceChildren(...(r.spans.length ? r.spans.map((s) => {
+    const chip = el("span", { className: "chip" }); chip.dataset.label = s.label;
+    return el("tr", {}, el("td", { className: "l" }, chip, s.label), el("td", { className: "t", textContent: s.text, lang: "de" }),
+      el("td", { className: "n", textContent: `${s.start}–${s.end}` }), el("td", { className: "s", textContent: t(s.source) }));
+  }) : [el("tr", {}, el("td", { colSpan: 4, className: "empty", textContent: t("noSpans") }))]));
+}
+
+async function run() {
+  const id = ++seq, text = input.value, shared = $("shared").checked;
+  $("shared-wrap").hidden = !/\n---\n/.test(text);
+  out.setAttribute("aria-busy", "true");
+  try {
+    let r, where = engine;
+    if (engine === "browser") {
+      try { r = await viaWorker(text, shared); loadMs = r.loadMs; }
+      catch (e) { if (engine === "browser") useServer(e); where = "server"; }
+    }
+    if (where === "server") r = await post(text, "v6", shared);
+    if (id !== seq) return;
+    last = r;
+    statusState = { where, n: r.spans.length, ms: r.ms };
+    render();
+    const red = $("redact");
+    red.classList.remove("taped"); void red.offsetWidth; red.classList.add("taped");
+  } catch (e) {
+    if (id === seq) statusState = { error: e.message };
+  } finally {
+    if (id === seq) { out.setAttribute("aria-busy", "false"); renderStatus(); }
+  }
+  if (compareOn) runCompare();
+}
+
+// --- run comparison (local server) ----------------------------------------------------------------------------
+function renderModelMenu() {
+  const keep = modelSel.value;
+  modelSel.replaceChildren(...models.map((m) => el("option", { value: m.key, textContent: `${m.name} (${fmtMB(m.bytes)})` })));
+  if (keep) modelSel.value = keep;
+}
+async function runCompare() {
+  compareOn = true;
+  const id = ++cseq, text = input.value;
+  $("compare").setAttribute("aria-busy", "true");
+  try {
+    const results = [];
+    for (const m of models) results.push([m, await post(text, m.key)]);  // sequential: one model's ms never includes another's
+    if (id !== cseq) return;
+    compareResults = results;
+    renderCompare();
+  } catch (e) {
+    if (id === cseq) $("compare-status").replaceChildren(el("span", { className: "error", textContent: e.message }));
+  } finally {
+    if (id === cseq) $("compare").setAttribute("aria-busy", "false");
+  }
+}
+function renderCompare() {
+  const results = compareResults;
+  // Every run is diffed against the one picked in the menu; that one is diffed against all others.
+  const sets = new Map(results.map(([m, r]) => [m.key, new Set(r.spans.map(spanKey))]));
+  const ref = sets.get(modelSel.value), refName = models.find((m) => m.key === modelSel.value).name;
+  $("compare").replaceChildren(...results.map(([m, r]) => {
+    const mine = sets.get(m.key), isRef = mine === ref;
+    const shared = isRef ? new Set([...mine].filter((k) => [...sets.values()].every((x) => x.has(k)))) : new Set([...mine].filter((k) => ref.has(k)));
+    const plus = mine.size - shared.size, minus = isRef ? 0 : [...ref].filter((k) => !mine.has(k)).length;
+    const delta = isRef ? [el("b", { className: plus ? "diff" : "", textContent: String(plus) }), " " + t("notAll")]
+      : [el("b", { className: plus || minus ? "diff" : "", textContent: `+${plus} −${minus}` }), " " + t("vs", { name: refName })];
+    return el("section", {},
+      el("h3", { textContent: m.name }),
+      el("div", { className: "meta" },
+        el("span", {}, el("b", { textContent: String(r.spans.length) }), " " + t(r.spans.length === 1 ? "spans1" : "spansN") + ", ", ...delta),
+        el("span", { textContent: t("server", { ms: fmtMs(r.ms) }) }), el("span", { textContent: t("roundTrip", { ms: fmtMs(r.rt) }) })),
+      el("p", { className: "doc", lang: "de" }, highlighted(r, shared)));
+  }));
+  const total = results.reduce((a, [, r]) => a + r.rt, 0);
+  $("compare-status").replaceChildren(t("nModels", { n: results.length, ms: fmtMs(total) }));
+}
+
+// --- wiring ---------------------------------------------------------------------------------------------------
+let timer;
+input.addEventListener("input", () => {
+  for (const b of $("examples").children) b.setAttribute("aria-pressed", "false");
+  clearTimeout(timer);
+  timer = setTimeout(run, 250);
+});
+$("restore").addEventListener("change", render);
+$("shared").addEventListener("change", run);
+$("compare-run").addEventListener("click", runCompare);
+modelSel.addEventListener("change", () => compareResults && renderCompare());
+for (const b of document.querySelectorAll("[data-lang]")) b.addEventListener("click", () => setLang(b.dataset.lang));
+
+for (const [, text] of EXAMPLES) {
+  const b = el("button", { type: "button" });
+  b.setAttribute("aria-pressed", "false");
+  b.addEventListener("click", () => {
+    for (const o of $("examples").children) o.setAttribute("aria-pressed", String(o === b));
+    input.value = text;
+    run();
+  });
+  $("examples").append(b);
+}
+
+function select(tab, focus) {
+  for (const x of tabs) {
+    const on = x === tab;
+    x.setAttribute("aria-selected", String(on));
+    x.tabIndex = on ? 0 : -1;
+    $("p-" + x.id.slice(4)).hidden = !on;
+  }
+  if (focus) tab.focus();
+}
+for (const x of tabs) x.addEventListener("click", () => select(x));
+document.querySelector('[role="tablist"]').addEventListener("keydown", (e) => {
+  const i = tabs.indexOf(document.activeElement);
+  const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (i < 0 || j === undefined) return;
+  e.preventDefault();
+  select(tabs[(j + tabs.length) % tabs.length], true);
+});
+
+let saved = null;
+try { saved = localStorage.getItem("pii-demo-lang"); } catch {}
+lang = saved === "de" || saved === "en" ? saved : (navigator.language || "en").toLowerCase().startsWith("de") ? "de" : "en";
+applyLang();
+$("examples").firstChild.click();
+(async () => {
+  try {
+    if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) throw new Error("static host");
+    models = await (await fetch("models")).json();
+    renderModelMenu();
+  } catch {  // no local Python server (the static page): the comparison has nothing to run
+    document.querySelector(".compare-tools").remove();
+    $("compare").remove();
+  }
+})();
+</script>
+</body>
+</html>

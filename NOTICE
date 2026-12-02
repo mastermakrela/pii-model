@@ -1,0 +1,35 @@
+pii-model
+Copyright (c) 2026 mastermakrela. Code and model files: MIT (see LICENSE).
+
+The model weights (model/weights.bin) were trained on the data below. No source text is included in this package.
+The name list (model/gazetteer.bloom) is a Bloom filter of hashed names; the names cannot be read back out of it.
+
+Attribution (CC BY)
+- ai4privacy/pii-masking-openpii-1.5m, German rows. © 2026 Ai Suisse SA. CC BY 4.0.
+  https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
+  Licence: https://creativecommons.org/licenses/by/4.0/
+- Wikinews (de.wikinews.org) and its authors. CC BY 2.5.
+  https://de.wikinews.org/
+  Licence: https://creativecommons.org/licenses/by/2.5/
+- oesterreich.gv.at, citizen-information pages. CC BY 4.0.
+  https://www.oesterreich.gv.at/
+  Licence: https://creativecommons.org/licenses/by/4.0/
+- Tatoeba contributors, tatoeba.org, German sentences. CC BY 2.0 FR.
+  https://tatoeba.org/
+  Licence: https://creativecommons.org/licenses/by/2.0/fr/
+
+Official works (§ 5 UrhG), with source credit
+- Quelle: Deutscher Bundestag, Plenarprotokolle, bundestag.de (8 sittings of the 20th term).
+  https://www.bundestag.de/services/opendata
+
+Public domain / CC0 (no obligation, credited for transparency)
+- German federal laws, gesetze-im-internet.de (§ 5 UrhG).
+- German federal court decisions, rechtsprechung-im-internet.de (§ 5 UrhG).
+- Common Voice sentence collector, German (CC0 1.0). https://github.com/common-voice/common-voice
+- Wikidata name, place and street lists (CC0 1.0). https://www.wikidata.org/
+
+Tools
+- Faker (MIT) generated the fake names, streets and cities in our synthetic training documents.
+
+The demo page (demo/) bundles Fira Sans and Source Serif 4, both under the SIL Open Font License 1.1;
+the licence texts are in demo/fonts/.

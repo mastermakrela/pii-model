@@ -1,0 +1,35 @@
+{
+  "name": "pii-model",
+  "version": "0.1.0",
+  "description": "Find and mask personal data in German text, in the browser: a 2.7 MB model plus validators, no server.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://mastermakrela.github.io/pii-model/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mastermakrela/pii-model.git"
+  },
+  "keywords": ["pii", "gdpr", "dsgvo", "anonymization", "german", "ner", "redaction", "browser"],
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./worker": "./dist/worker.js",
+    "./model/*": "./model/*",
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "model", "src", "NOTICE"],
+  "scripts": {
+    "build": "rm -rf dist && bun build src/worker.ts --minify --outdir dist && bun build src/index.ts --outdir dist && tsc",
+    "check": "tsc --noEmit",
+    "test": "bun test",
+    "demo": "bun run build && rm -rf _site && mkdir -p _site/dist && cp demo/index.html _site/ && cp -R demo/fonts model _site/ && cp dist/worker.js _site/dist/",
+    "prepare": "bun run build",
+    "prepublishOnly": "bun run check && bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}
