@@ -66,6 +66,8 @@ restore("Antwort an [PERSON_1]", r.mapping, r.masked); // "Antwort an Anna Weiß
   its own; then `mapping` is empty and only `mappings` can be used.
 - **`loadTagger(base, fetchFn)`** throws when a model file is missing or incomplete. It takes a custom `fetch` for runtimes
   whose `fetch` cannot read local files.
+- **Speed:** the network runs as WebAssembly. If your page sends a Content-Security-Policy, allow `'wasm-unsafe-eval'` in
+  `script-src`; without it a JavaScript loop gives the same result, 7 (Safari) to 20 (Chrome) times slower. `tagger.kernel` is undefined then.
 
 ## What it finds
 
@@ -136,6 +138,11 @@ bun install       # also builds dist/
 bun run check     # tsc
 bun test          # smoke test; the Python parity tests need fixtures from the training repo and skip without them
 bun run demo      # builds the demo page into _site/
+bun run kernel    # only after a change in kernel/: tests it and rebuilds src/kernel.wasm.json
 ```
+
+The network's inner loop lives in `kernel/`, written in [Blood](https://blood-lang.org/) and compiled to WebAssembly. The built
+module is committed, so nothing else here needs the compiler. `bun run kernel` needs Blood 0.0.22 (a young language: other
+versions may not build it; its `install.sh` takes `--version 0.0.22`) and a clang with `wasm-ld`; name the clang in `BLOOD_CC` if it is not Apple's.
 
 The demo page in `demo/` is published to GitHub Pages by `.github/workflows/pages.yml`.

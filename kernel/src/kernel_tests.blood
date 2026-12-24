@@ -1,0 +1,61 @@
+/// The SIMD code against the formulas written out one number at a time, on random sizes and values.
+/// `blood test` interprets the source and has a memory cap, so sizes are small; test/kernel.test.ts checks the built module at full size.
+namespace pii;
+
+fn values(mut r: std.Tape, n: u64) -> Vec<f32> {
+    let (v, x) = (Vec.with_capacity<f32>(n), r.pick(1000)) // one draw per list: the VM has a memory cap
+    for _ in 0..n { x = (x * 1103 + 377) % 2003; v.push(x.to_f32() / 1000.0 - 1.0) }
+    v
+}
+
+test "layer adds relu(convolution of the normed rows), bit for bit" (seed: u64, mut r: std.Tape) {
+    let (d, t, k, dil) = (32 * (1 + r.pick(2)), r.pick(6), 1 + 2 * r.pick(2), 1 + r.pick(3))
+    let (h, w, z) = (values(mut r, t * d), values(mut r, 3 * d + k * d * d), values(mut r, t * d))
+    let taps = w[2 * d..2 * d + k * d * d]
+    norm(h, mut z, w[0..d], w[d..2 * d], t, d)
+    let want = h.clone()
+    for p in 0..t {
+        for o in 0..d {
+            let a = w[2 * d + k * d * d + o]
+            for tap in 0..k {
+                let (at, half) = (p + tap * dil, (k - 1) / 2 * dil)
+                if at < half || at - half >= t { continue }
+                for i in 0..d { a += z[(at - half) * d + i] * taps[tap * d * d + o / 32 * 32 * d + i * 32 + o % 32] }
+            }
+            if a > 0.0 { want[p * d + o] += a }
+        }
+    }
+    let scratch = values(mut r, t * d)
+    layer(mut h, mut scratch, w, t.to_u32(), d.to_u32(), k.to_u32(), dil.to_u32())
+    assert h == want
+}
+
+test "norm gives every row mean 0 and variance 1 before gain and bias" (seed: u64, mut r: std.Tape) {
+    let (d, t) = (32 * (1 + r.pick(3)), 1 + r.pick(5))
+    let (h, gain, bias, z) = (values(mut r, t * d), values(mut r, d), values(mut r, d), values(mut r, t * d))
+    norm(h, mut z, gain, bias, t, d)
+    for p in 0..t {
+        let (mean, var) = (0.0f64, 0.0f64)
+        for i in 0..d { mean += h[p * d + i].to_f64() / d.to_f64() }
+        for i in 0..d { let e = h[p * d + i].to_f64() - mean; var += e * e / d.to_f64() }
+        for i in 0..d {
+            let want = (h[p * d + i].to_f64() - mean) / (var + 0.00001).sqrt() * gain[i].to_f64() + bias[i].to_f64()
+            assert (z[p * d + i].to_f64() - want).abs() < 0.00001
+        }
+    }
+}
+
+test "head multiplies the normed rows with the output weights" (seed: u64, mut r: std.Tape) {
+    let (d, t) = (32 * (1 + r.pick(3)), r.pick(6))
+    let (h, w) = (values(mut r, t * d), values(mut r, 2 * d + d * 32 + 32))
+    let (z, out, n) = (values(mut r, t * d), values(mut r, t * 32), values(mut r, t * d))
+    head(h, mut z, mut out, w, t.to_u32(), d.to_u32())
+    norm(h, mut n, w[0..d], w[d..2 * d], t, d)
+    for p in 0..t {
+        for o in 0..32 {
+            let a = w[2 * d + d * 32 + o]
+            for i in 0..d { a += n[p * d + i] * w[2 * d + i * 32 + o] }
+            assert out[p * 32 + o] == a
+        }
+    }
+}

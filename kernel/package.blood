@@ -1,0 +1,9 @@
+Package {
+    name: "pii-kernel"
+    src: "src"
+    entry: "pii.layer"
+    deps: []
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["layer", "head"] }
+}

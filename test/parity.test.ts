@@ -9,8 +9,8 @@ import { find, ipv6Ok, merge, refine } from "../src/rules";
 import { normalize, split, Tagger, type Span } from "../src/tagger";
 
 const dir = import.meta.dir + "/..";
-const tagger = new Tagger(await Bun.file(`${dir}/model/manifest.json`).json(), await Bun.file(`${dir}/model/weights.bin`).arrayBuffer(),
-  await Bun.file(`${dir}/model/gazetteer.bloom`).arrayBuffer());
+const files = [await Bun.file(`${dir}/model/manifest.json`).json(), await Bun.file(`${dir}/model/weights.bin`).arrayBuffer(),
+  await Bun.file(`${dir}/model/gazetteer.bloom`).arrayBuffer()] as const;
 const haveFixtures = await Bun.file(`${dir}/fixtures/parity.jsonl`).exists();
 const rows = !haveFixtures ? [] : (await Bun.file(`${dir}/fixtures/parity.jsonl`).text()).trim().split("\n").map((l) => JSON.parse(l));
 const NEAR_TIE = 1e-3; // a tag may differ only where Python's top-2 logit margin is below this
@@ -22,7 +22,10 @@ test.skipIf(!haveFixtures)("ipv6Ok == ipaddress.IPv6Address", async () => {
   expect(cases.filter(([s, ok]) => ipv6Ok(s) !== ok)).toEqual([]);
 });
 
-test.skipIf(!haveFixtures)("parity with Python on every stage", () => {
+for (const path of ["WebAssembly", "JS"]) test.skipIf(!haveFixtures)(`parity with Python on every stage, ${path} loop`, () => {
+  const tagger = new Tagger(...files);
+  if (path === "JS") tagger.kernel = undefined;
+  else expect(tagger.kernel).toBeDefined();
   const n = { texts: rows.length, astral: 0, docs: 0, parts: 0, norm: 0, parts_bad: 0, x: 0, tags: 0, tag_texts: 0, ties: [] as number[],
     find: 0, refine: 0, merge: 0, spans: 0, masked: 0, mappings: 0, roundtrip: 0, maxLogitDiff: 0 };
   const bad: string[] = [];

@@ -22,6 +22,7 @@
   "files": ["dist", "model", "src", "NOTICE"],
   "scripts": {
     "build": "rm -rf dist && bun build src/worker.ts --minify --outdir dist && bun build src/index.ts --outdir dist && tsc",
+    "kernel": "cd kernel && blood test --seeds 100 && blood build pii.layer --emit cdylib --target wasm32-unknown-unknown --opt s -o kernel.wasm && bun -e 'await Bun.write(\"../src/kernel.wasm.json\", JSON.stringify((await Bun.file(\"kernel.wasm\").bytes()).toBase64()) + \"\\n\")'",
     "check": "tsc --noEmit",
     "test": "bun test",
     "demo": "bun run build && rm -rf _site && mkdir -p _site/dist && cp demo/index.html _site/ && cp -R demo/fonts model _site/ && cp dist/worker.js _site/dist/",

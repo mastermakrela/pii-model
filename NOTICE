@@ -39,6 +39,10 @@ Permissive licences (training text only, not included here; credited for transpa
 - German interface texts of VS Code, Rocket.Chat, Gitea, Kanboard, grocy, Uptime Kuma, WSL, Shopware (MIT), Chromium (BSD-3-Clause),
   Android, Thunderbird for Android, Zulip, Apache Superset, Keycloak and Jitsi Meet (Apache-2.0).
 
+Included in the code
+- The WebAssembly module (src/kernel.wasm.json) contains parts of the Blood runtime. Copyright (c) 2026 Anomaly. MIT, same text as LICENSE.
+  https://blood-lang.org/
+
 Tools
 - nym-pii-multilingual (MIT) marked names in some of the training texts. https://huggingface.co/Wismut/nym-pii-multilingual
 - Faker (MIT) generated the fake names, streets and cities in our synthetic training documents.

@@ -1,6 +1,8 @@
 node_modules/
 dist/
 _site/
+kernel/kernel.wasm
+kernel/.blood/
 # Python parity fixtures: dev and val texts from the training repo, never published
 fixtures/
 check/

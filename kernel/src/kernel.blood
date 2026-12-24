@@ -1,0 +1,97 @@
+/// The tagger's heavy arithmetic, 8 floats at a time. Rows hold `d` floats (a multiple of 32), one row per word part.
+/// A weight block is (block of 32 outputs, input, 32), so each input value is multiplied into 32 running sums at once.
+namespace pii;
+
+@inline(always)
+fn load(xs: [f32], at: u64) -> simd<f32, 8> { std.simd.f32x8.load_slice(xs, at) }
+
+@inline(always)
+fn relu(v: simd<f32, 8>) -> simd<f32, 8> {
+    let zero = std.simd.f32x8.splat(0.0)
+    std.simd.f32x8.select(v > zero, v, zero)
+}
+
+/// Layer norm of every row of h into z.
+pub fn norm(h: [f32], mut z: [f32], gain: [f32], bias: [f32], t: u64, d: u64) {
+    for p in 0..t {
+        let row = h[p * d..p * d + d]
+        let sum = std.simd.f32x8.splat(0.0)
+        for i in 0..d / 8 { sum = sum + load(row, i * 8) }
+        let mean = std.simd.f32x8.splat(sum.reduce_add() / d.to_f32())
+        let sq = std.simd.f32x8.splat(0.0)
+        for i in 0..d / 8 {
+            let e = load(row, i * 8) - mean
+            sq = sq + e * e
+        }
+        let inv = std.simd.f32x8.splat(1.0 / (sq.reduce_add() / d.to_f32() + 0.00001).sqrt())
+        for i in 0..d / 8 {
+            ((load(row, i * 8) - mean) * inv * load(gain, i * 8) + load(bias, i * 8)).store_slice(mut z, p * d + i * 8)
+        }
+    }
+}
+
+/// h += relu(z convolved with w): `k` taps `dil` rows apart, centred. w holds the taps, then `d` biases.
+/// Four separate sums, not an array of four: the array version is 45% slower.
+pub fn conv(z: [f32], mut h: [f32], w: [f32], t: u64, d: u64, k: u64, dil: u64) {
+    let half = (k - 1) / 2 * dil
+    for p in 0..t {
+        for b in 0..d / 32 {
+            let bias = w[k * d * d + b * 32..k * d * d + b * 32 + 32]
+            let a0 = load(bias, 0)
+            let a1 = load(bias, 8)
+            let a2 = load(bias, 16)
+            let a3 = load(bias, 24)
+            for tap in 0..k {
+                let at = p + tap * dil
+                if at < half || at - half >= t { continue } // outside the window reads zero
+                let row = z[(at - half) * d..(at - half) * d + d]
+                let from = (tap * d + b * 32) * d
+                let ws = w[from..from + d * 32]
+                for i in 0..row.len() {
+                    let v = std.simd.f32x8.splat(row[i])
+                    a0 = a0 + v * load(ws, i * 32)
+                    a1 = a1 + v * load(ws, i * 32 + 8)
+                    a2 = a2 + v * load(ws, i * 32 + 16)
+                    a3 = a3 + v * load(ws, i * 32 + 24)
+                }
+            }
+            let o = p * d + b * 32
+            (load(h, o) + relu(a0)).store_slice(mut h, o)
+            (load(h, o + 8) + relu(a1)).store_slice(mut h, o + 8)
+            (load(h, o + 16) + relu(a2)).store_slice(mut h, o + 16)
+            (load(h, o + 24) + relu(a3)).store_slice(mut h, o + 24)
+        }
+    }
+}
+
+/// One residual layer; z is scratch. w = gain, bias (d each), the `k` taps, their bias (d).
+@export("layer")
+pub fn layer(mut h: [f32], mut z: [f32], w: [f32], t: u32, d: u32, k: u32, dil: u32) {
+    let (t, d, k) = (t.to_u64(), d.to_u64(), k.to_u64())
+    let end = 2 * d + k * d * d
+    norm(h, mut z, w[0..d], w[d..2 * d], t, d)
+    conv(z, mut h, w[2 * d..end + d], t, d, k, dil.to_u64())
+}
+
+/// The output layer: 32 values per row into out. w = gain, bias (d each), one weight block, its bias (32).
+@export("head")
+pub fn head(h: [f32], mut z: [f32], mut out: [f32], w: [f32], t: u32, d: u32) {
+    let (t, d) = (t.to_u64(), d.to_u64())
+    let end = 2 * d + d * 32
+    norm(h, mut z, w[0..d], w[d..2 * d], t, d)
+    for p in 0..t {
+        let (row, ws, o) = (z[p * d..p * d + d], w[2 * d..end], p * 32)
+        let (a0, a1, a2, a3) = (load(w, end), load(w, end + 8), load(w, end + 16), load(w, end + 24))
+        for i in 0..row.len() {
+            let v = std.simd.f32x8.splat(row[i])
+            a0 = a0 + v * load(ws, i * 32)
+            a1 = a1 + v * load(ws, i * 32 + 8)
+            a2 = a2 + v * load(ws, i * 32 + 16)
+            a3 = a3 + v * load(ws, i * 32 + 24)
+        }
+        a0.store_slice(mut out, o)
+        a1.store_slice(mut out, o + 8)
+        a2.store_slice(mut out, o + 16)
+        a3.store_slice(mut out, o + 24)
+    }
+}

@@ -1,5 +1,6 @@
 // scripts/normalize.py, features.py and detect.NumpyTagger: text -> parts -> hashed features -> int8 conv tagger -> tags.
 import rules from "../model/rules.json";
+import { Kernel } from "./kernel";
 import { cpLen, isAlpha, isDigit, isUpper, re, Txt } from "./pyre";
 
 export type Span = { start: number; end: number; label: string; strong?: boolean };
@@ -83,7 +84,7 @@ class Gazetteer {
 }
 
 /** One model: float32 weights dequantised exactly as numpy does (int8 * float32 scale, rounded once to float32). */
-class Member {
+export class Member {
   t: Record<string, Float32Array> = {};
   constructor(readonly m: Manifest["members"][0], buf: ArrayBuffer) {
     for (const [name, { dtype, shape, offset }] of Object.entries(m.tensors)) {
@@ -99,14 +100,15 @@ class Member {
     }
   }
 
-  logits(x: Int32Array, ncol: number, lo: number, hi: number, nTags: number) {
+  logits(x: Int32Array, ncol: number, lo: number, hi: number, nTags: number, kernel?: Kernel) {
     const T = hi - lo, t = this.t, D = t["norms.0.weight"].length, K = this.m.tensors["convs.0.weight"].shape[2];
-    const h = new Float32Array(T * D);
+    const h = kernel?.rows(T) ?? new Float32Array(T * D);
     for (let p = 0; p < T; p++)
       for (let c = 0; c < ncol; c++) {
         const e = t[`emb.${this.m.col_emb[c]}.weight`], row = x[(lo + p) * ncol + c] * D;
         for (let d = 0; d < D; d++) h[p * D + d] += e[row + d];
       }
+    if (kernel) return kernel.logits(this, T, nTags);
     const z = new Float32Array(T * D);
     this.m.dilations.forEach((dil, l) => {
       layerNorm(h, z, D, t[`norms.${l}.weight`], t[`norms.${l}.bias`]);
@@ -170,6 +172,8 @@ export function windows(n: number, core: number, halo: number) {
 export class Tagger {
   members: Member[];
   gaz: Gazetteer;
+  /** the WebAssembly loop; undefined where it cannot run, then the slower JS loop gives the same tags */
+  kernel?: Kernel;
   constructor(readonly man: Manifest, weights: ArrayBuffer, gazetteer: ArrayBuffer) {
     const expected = ["word", "prefix", "suffix", "shape", "len_gap", "gaz"];
     if (man.columns.join() !== expected.join()) throw new Error(`feature columns ${man.columns} are not ported`);
@@ -182,6 +186,7 @@ export class Tagger {
       if (got !== want) throw new Error(`${file} has ${got} bytes, the manifest expects ${want}`);
     this.members = man.members.map((m) => new Member(m, weights));
     if (this.members[0].t["norms.0.weight"].length % 4) throw new Error("the conv loop needs a width divisible by 4");
+    this.kernel = Kernel.load(this.members, man.core + 2 * man.halo, man.tags.length);
     this.gaz = new Gazetteer(new Uint8Array(gazetteer), man.bloom.filters);
   }
 
@@ -205,8 +210,9 @@ export class Tagger {
   /** logits + bias of parts [lo, hi): mean of the members, then the O-bias, as NumpyTagger.tags */
   logits(x: Int32Array, lo: number, hi: number) {
     const nt = this.man.tags.length, out = new Float32Array((hi - lo) * nt);
+    const kernel = this.kernel && hi - lo <= this.kernel.maxRows ? this.kernel : undefined; // its buffers have a fixed size
     for (const m of this.members) {
-      const l = m.logits(x, 6, lo, hi, nt);
+      const l = m.logits(x, 6, lo, hi, nt, kernel);
       for (let i = 0; i < out.length; i++) out[i] += l[i];
     }
     for (let i = 0; i < out.length; i++) out[i] = out[i] / this.members.length + this.man.bias[i % nt];
