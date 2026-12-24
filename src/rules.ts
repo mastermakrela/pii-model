@@ -1,17 +1,26 @@
 // scripts/baseline.py (+ de_ids checksums), postprocess.refine for the shipped rules, and evaluate.merge.
 import rules from "../model/rules.json";
-import { cpLen, cps, digit, isAlnum, isAlpha, isDigit, isDigitStr, pyInt, pySplit, re, Txt } from "./pyre";
+import { cpLen, cps, digit, isAlnum, isAlpha, isDigit, isDigitStr, pyInt, pySplit, re, type Re, Txt } from "./pyre";
+import { outside } from "./mask";
 import { decode, type Span } from "./tagger";
 
 const B = rules.patterns.baseline, PP = rules.patterns.postprocess;
 const [BUSINESS_BEFORE, ID_KEYWORD, CARD_BEFORE, PHONE_KEYWORD, SERVICE_NUMBER, LOOSE_PHONE, DATE_LIKE, EMAIL, IBAN_HEAD,
   IPV4, IPV6, VERSION_BEFORE, CARD, STEUER, SV, AHV, AT_SVNR, ICAO, ID_TOKEN, SV_LOOSE, PLATE_KEYWORD, PLATE_AFTER_KEYWORD,
-  PLATE, PHONE, IBAN_TAIL, MAESTRO12, ID_BEFORE, CUE_ID, CUE_ID_TOKEN, CUE_ID2, CUE_VERTRAG2, CUE_NOT_ID] = [B.BUSINESS_BEFORE, B.ID_KEYWORD, B.CARD_BEFORE, B.PHONE_KEYWORD,
+  PLATE, PHONE, IBAN_TAIL, MAESTRO12, ID_BEFORE, CUE_ID, CUE_ID_TOKEN, CUE_ID2, CUE_VERTRAG2, CUE_NOT_ID, VERTRAG_NOT_ID] = [B.BUSINESS_BEFORE, B.ID_KEYWORD, B.CARD_BEFORE, B.PHONE_KEYWORD,
   B.SERVICE_NUMBER, B.LOOSE_PHONE, B.DATE_LIKE, B.EMAIL, B.IBAN_HEAD, B.IPV4, B.IPV6, B.VERSION_BEFORE, B.CARD, B.STEUER,
   B.SV, B.AHV, B.AT_SVNR, B.ICAO, B.ID_TOKEN, B.SV_LOOSE, B.PLATE_KEYWORD, B.PLATE_AFTER_KEYWORD, B.PLATE, B.PHONE,
-  B.IBAN_TAIL, B.MAESTRO12, B.ID_BEFORE, B.CUE_ID, B.CUE_ID_TOKEN, B.CUE_ID2, B.CUE_VERTRAG2, B.CUE_NOT_ID].map((p) => re(p as [string, boolean]));
-const [FIELD_BEFORE, CELL_BEFORE, CELL_AFTER, STREET_GAP, STREET_BEFORE, STREET_NOUN, WORD_BEFORE] = [PP.FIELD_BEFORE, PP.CELL_BEFORE,
-  PP.CELL_AFTER, PP.STREET_GAP, PP.STREET_BEFORE, PP.STREET_NOUN, PP.WORD_BEFORE].map((p) => re(p as [string, boolean]));
+  B.IBAN_TAIL, B.MAESTRO12, B.ID_BEFORE, B.CUE_ID, B.CUE_ID_TOKEN, B.CUE_ID2, B.CUE_VERTRAG2, B.CUE_NOT_ID, B.VERTRAG_NOT_ID].map((p) => re(p as [string, boolean]));
+const [FLEX_IBAN, FLEX_CARD, FLEX_STEUER, FLEX_SV, FLEX_AT_SVNR, FLEX_IBAN_TAIL, KVNR, BREAK, WIDE_GAP, CARD_CUE, SV_CUE, ID_CUE, GROUP4_BEFORE,
+  GROUP4_AFTER] = [B.FLEX_IBAN, B.FLEX_CARD, B.FLEX_STEUER, B.FLEX_SV, B.FLEX_AT_SVNR, B.FLEX_IBAN_TAIL, B.KVNR, B.BREAK, B.WIDE_GAP, B.CARD_CUE,
+  B.SV_CUE, B.ID_CUE, B.GROUP4_BEFORE, B.GROUP4_AFTER].map((p) => re(p as [string, boolean]));
+const [SECRET_PEM, SECRET_JWT, SECRET_KEY, SECRET_URL, SECRET_CLI, SECRET_LOGIN, SECRET_QUOTED, SECRET_CODES, SECRET_AUTH, SECRET_PIN, SECRET_PIN_BARE,
+  SECRET_CVV, SECRET_CUE, SECRET_VALUE, SECRET_DIGITS, SECRET_PLAIN, SECRET_SIGNAL, SECRET_WORD, SECRET_NOT, LINE_END, LINE_BREAK, YEAR] = [B.SECRET_PEM,
+  B.SECRET_JWT, B.SECRET_KEY, B.SECRET_URL, B.SECRET_CLI, B.SECRET_LOGIN, B.SECRET_QUOTED, B.SECRET_CODES, B.SECRET_AUTH, B.SECRET_PIN,
+  B.SECRET_PIN_BARE, B.SECRET_CVV, B.SECRET_CUE, B.SECRET_VALUE, B.SECRET_DIGITS, B.SECRET_PLAIN, B.SECRET_SIGNAL, B.SECRET_WORD, B.SECRET_NOT,
+  B.LINE_END, B.LINE_BREAK, B.YEAR].map((p) => re(p as [string, boolean]));
+const [FIELD_BEFORE, CELL_BEFORE, CELL_AFTER, STREET_GAP, STREET_BEFORE, STREET_NOUN, WORD_BEFORE, TIME, SYSLOG, HEX, CODE, UNIT, PORT] = [PP.FIELD_BEFORE, PP.CELL_BEFORE, PP.CELL_AFTER, PP.STREET_GAP, PP.STREET_BEFORE,
+  PP.STREET_NOUN, PP.WORD_BEFORE, PP.TIME, PP.SYSLOG, PP.HEX, PP.CODE, PP.UNIT, PP.PORT].map((p) => re(p as [string, boolean]));
 const IBAN_LEN: Record<string, number> = rules.iban_len;
 const GENERIC_MAILBOX = new Set(rules.generic_mailbox), NOT_A_PLATE = new Set(rules.not_a_plate);
 
@@ -71,6 +80,70 @@ export function ipv6Ok(s: string) {
 
 type Cand = [Span, number];
 
+/** baseline._kvnr_ok */
+const kvnrOk = (s: string) =>
+  [...String(s.charCodeAt(0) - 64).padStart(2, "0"), ...s.slice(1, 9)].reduce((t, c, i) => { const x = +c * (1 + (i % 2)); return t + (x > 9 ? x - 9 : x); }, 0) % 10 === +s[9];
+/** baseline._at_svnr_ok, on 10 digits */
+function atSvnrOk(c: string[]) {
+  const check = c.reduce((t, x, i) => t + digit(x) * [3, 7, 9, 0, 5, 8, 4, 2, 1, 6][i], 0) % 11, day = pyInt(c[4] + c[5]), month = pyInt(c[6] + c[7]);
+  return 1 <= day && day <= 31 && 1 <= month && month <= 12 && check === digit(c[3]) && c[0] !== "0";
+}
+
+/** baseline._flex */
+function flex(T: Txt, business: (pos: number) => boolean, add: (m: RegExpMatchArray, label: string, prio: number) => void) {
+  const raw = (m: RegExpMatchArray) => T.sl(...T.span(m)); // m[0] of an ignore-case pattern has its ı as i
+  const alnum = (m: RegExpMatchArray) => raw(m).replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  const cued = (m: RegExpMatchArray, cue: Re) => { const [start] = T.span(m); return cue.test(T.sl(start - 60, start)); };
+  const whole = (m: RegExpMatchArray, cue: Re) => BREAK.all(m[0]).length <= 1 && !business(T.span(m)[0]) && (!WIDE_GAP.test(m[0]) || cued(m, cue));
+  for (const m of FLEX_IBAN.all(T.s)) if (/^[\0-\x7f]*$/.test(raw(m)) && ibanValid(alnum(m))) add(m, "IBAN", 0);
+  for (const m of FLEX_CARD.all(T.s)) {
+    const [start] = T.span(m), before = T.sl(start - 8, start);
+    const row = GROUP4_BEFORE.test(before) || !!GROUP4_AFTER.match(T.s, m.index! + m[0].length);
+    if (whole(m, CARD_CUE) && luhn(alnum(m)) && !FLEX_IBAN_TAIL.test(before) && (!row || cued(m, CARD_CUE))) add(m, "PAYMENT_CARD", 1);
+  }
+  for (const m of FLEX_STEUER.all(T.s)) if (whole(m, ID_CUE) && steuerOk(alnum(m))) add(m, "ID_NUMBER", 0);
+  for (const m of FLEX_SV.all(T.s)) {
+    const s = alnum(m), day = +s.slice(2, 4), month = +s.slice(4, 6);
+    if (whole(m, ID_CUE) && s.length === 12 && 1 <= day && day <= 81 && 1 <= month && month <= 12 && svCheck([...s.slice(0, 11)]) === +s[11]) add(m, "ID_NUMBER", 0);
+  }
+  for (const m of FLEX_AT_SVNR.all(T.s)) if (cued(m, SV_CUE) && whole(m, SV_CUE) && atSvnrOk([...alnum(m)])) add(m, "ID_NUMBER", 0);
+  for (const m of KVNR.all(T.s)) if (cued(m, ID_CUE) && !business(T.span(m)[0]) && kvnrOk(m[0])) add(m, "ID_NUMBER", 0);
+}
+
+const lastGroup = (m: RegExpMatchArray) => m.slice(1).findLast((g) => g !== undefined)!;
+
+/** baseline._secrets: [start, end) of every credential value, in UTF-16 units */
+function secrets(s: string): [number, number][] {
+  const out: [number, number][] = [];
+  for (const pat of [SECRET_PEM, SECRET_JWT, SECRET_KEY, SECRET_URL, SECRET_CLI, SECRET_LOGIN, SECRET_QUOTED, SECRET_CODES, SECRET_AUTH, SECRET_PIN,
+    SECRET_PIN_BARE, SECRET_CVV])
+    for (const m of pat.all(s)) {
+      const v = lastGroup(m), end = m.index! + m[0].length;
+      if (([SECRET_URL, SECRET_CLI, SECRET_QUOTED].includes(pat) && SECRET_NOT.full(v)) || (pat === SECRET_AUTH && !SECRET_SIGNAL.test(v))) continue;
+      if ((pat === SECRET_PIN || pat === SECRET_CVV) && m[0].includes("\n") && !LINE_BREAK.match(s, end)) continue; // "PIN:\n10115 Berlin"
+      out.push([end - v.length, end]);
+    }
+  for (const m of SECRET_CUE.all(s)) {
+    const t = SECRET_VALUE.match(s, m.index! + m[0].length);
+    if (!t) continue;
+    let v = lastGroup(t);
+    const link = m[1], start = t.index + t[0].length - v.length, assign = link.includes("="), quoted = t[1] !== undefined;
+    if (!quoted) v = (assign ? v.split(/[;&,]/)[0] : v).replace(/[.,;:)\]}"'”“]+$/, "");
+    const allDigits = isDigitStr(v);
+    v = (allDigits && SECRET_DIGITS.match(s, start)?.[0]) || v;
+    if (cpLen(v) < 3 || SECRET_NOT.full(v)) continue;
+    const signal = SECRET_SIGNAL.test(v), plain = SECRET_PLAIN.test(m[0]);
+    if (isDigitStr(v) && !plain && cpLen(v) < 6) continue;
+    const after = start + v.length;
+    const ok = /[:=]|lautet/.test(link)
+      ? signal || (plain && !link.includes("\n") && (assign || quoted || !!LINE_END.match(s, after) || (link.includes("lautet") && SECRET_WORD.full(v))))
+      : (plain && (quoted || (SECRET_WORD.full(v) && !!LINE_BREAK.match(s, after)))) || (signal && !YEAR.full(v) && !DATE_LIKE.match(v));
+    if (link.split("\n").length > 2 && !LINE_END.match(s, after)) continue; // below a blank line the value stands alone
+    if (ok) out.push([start, start + v.length]);
+  }
+  return out;
+}
+
 function candidates(T: Txt, extra: readonly string[]): Cand[] {
   const s = T.s, out: Cand[] = [];
   const before = (pos: number, n: number) => T.sl(Math.max(0, pos - n), pos);
@@ -80,7 +153,7 @@ function candidates(T: Txt, extra: readonly string[]): Cand[] {
     return { start, end, label, strong };
   };
   for (const m of IBAN_HEAD.all(s)) {
-    const n = IBAN_LEN[m[0].slice(0, 2)];
+    const n = IBAN_LEN[m[0].slice(0, 2).toUpperCase()];
     if (!n) continue;
     const [start] = T.span(m);
     let i = start, count = 0;
@@ -93,6 +166,8 @@ function candidates(T: Txt, extra: readonly string[]): Cand[] {
     if (count === n && !(i < T.n && ASCII_ALNUM.test(T.ch(i))) && ibanValid(T.sl(start, i)))
       out.push([{ start, end: i, label: "IBAN", strong: true }, 0]);
   }
+  if (extra.includes("flex")) flex(T, business, (m, label, prio) => out.push([span(m, label, label === "IBAN"), prio]));
+  if (extra.includes("secret")) for (const [a, b] of secrets(s)) out.push([{ start: T.c(a), end: T.c(b), label: "SECRET", strong: true }, 0]);
   for (const m of EMAIL.all(s))
     if (extra.includes("email_all") || !GENERIC_MAILBOX.has(m[0].split("@")[0].toLowerCase())) out.push([span(m, "EMAIL", true), 0]);
   for (const m of IPV4.all(s)) {
@@ -118,11 +193,7 @@ function candidates(T: Txt, extra: readonly string[]): Cand[] {
   for (const m of SV_LOOSE.all(s)) out.push([span(m, "ID_NUMBER", false), 1]);
   for (const m of AHV.all(s)) out.push([span(m, "ID_NUMBER", ean13(nonDigits(m[0]))), 1]);
   for (const m of AT_SVNR.all(s)) {
-    const c = cps(m[0]), d = [...c.slice(0, 3), "0", ...c.slice(5)].map(digit);
-    const check = d.reduce((t, x, i) => t + x * [3, 7, 9, 0, 5, 8, 4, 2, 1, 6][i], 0) % 11;
-    const day = pyInt(c[5] + c[6]), month = pyInt(c[7] + c[8]);
-    if (1 <= day && day <= 31 && 1 <= month && month <= 12 && check === digit(c[3]) && c[0] !== "0" && !business(T.span(m)[0]))
-      out.push([span(m, "ID_NUMBER", true), 0]);
+    if (atSvnrOk(cps(m[0].replace(" ", ""))) && !business(T.span(m)[0])) out.push([span(m, "ID_NUMBER", true), 0]);
   }
   for (const m of ICAO.all(s)) {
     const c = cps(m[0]);
@@ -139,7 +210,7 @@ function candidates(T: Txt, extra: readonly string[]): Cand[] {
       for (const m of pat.all(s)) {
         const t = CUE_ID_TOKEN.match(s, m.index! + m[0].length);
         if (!t) continue;
-        if (pat === CUE_VERTRAG2 && CUE_NOT_ID.match(t[0])?.[0].length === t[0].length) continue;
+        if (pat === CUE_VERTRAG2 && (CUE_NOT_ID.full(t[0]) || VERTRAG_NOT_ID.match(t[0]))) continue;
         const c = cps(t[0]), d = c.filter(isDigit).length, [a, b] = T.span(t);
         if ((d >= 4 || (d >= 1 && c.filter(isAlnum).length >= 8)) && c.length <= 34 && !taken.some(([x, y]) => x < b && a < y)) {
           taken.push([a, b]);
@@ -169,10 +240,12 @@ function candidates(T: Txt, extra: readonly string[]): Cand[] {
 }
 
 export function find(T: Txt, extra: readonly string[] = []): Span[] {
-  const key = ([c, p]: Cand) => [c.strong ? 0 : 1, c.start - c.end, p, c.start];
+  // a SECRET beats every other label but a valid IBAN, see baseline.find
+  const first = extra.includes("secret") ? ["SECRET", "IBAN"] : [];
+  const key = ([c, p]: Cand) => [first.includes(c.label) ? 0 : 1, c.strong ? 0 : 1, c.start - c.end, p, c.start];
   const sorted = candidates(T, extra).sort((x, y) => {
     const a = key(x), b = key(y);
-    for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    for (let i = 0; i < 5; i++) if (a[i] !== b[i]) return a[i] - b[i];
     return 0;
   });
   const chosen: Span[] = [];
@@ -183,7 +256,6 @@ export function find(T: Txt, extra: readonly string[] = []): Span[] {
 // --- postprocess.refine ---
 
 const HAS_ALNUM = /[\p{L}\p{N}]/u, HAS_LETTER = /[\p{L}\p{Nl}\p{No}]/u; // [^\W_], [^\W\d_]
-const EMAIL_SHAPE = EMAIL;
 const near = (a: Span, b: Span) => a.start - b.end <= rules.near && b.start - a.end <= rules.near;
 
 function groups(T: Txt, spans: Span[]) {
@@ -195,8 +267,31 @@ function groups(T: Txt, spans: Span[]) {
     else out[i] = [s.start, s.end];
     last.set(s.label, i);
   });
-  return out.map(([a, b]) => T.sl(a, b));
+  return out;
 }
+
+/** a function of a chain (groups() shares one array between its spans), computed once per chain */
+function perChain(f: (a: number, b: number, label: string) => boolean) {
+  const seen = new Map<number[], boolean>();
+  return (c: number[], label: string) => {
+    if (!seen.has(c)) seen.set(c, f(c[0], c[1], label));
+    return seen.get(c)!;
+  };
+}
+
+/** postprocess._inside */
+function inside(rx: Re, T: Txt, spans: Span[]) {
+  const out: number[] = [];
+  let i = 0;
+  for (const m of rx.all(T.s)) {
+    const [a, b] = T.span(m);
+    while (i < spans.length && spans[i].start < a) i++;
+    while (i < spans.length && spans[i].end <= b) out.push(i++);
+  }
+  return out;
+}
+
+const TOKEN_RULES: Record<string, [Re, string[] | null]> = { syslog: [SYSLOG, ["PERSON"]], hex: [HEX, null], code: [CODE, ["PERSON", "ID_NUMBER"]], unit: [UNIT, ["PERSON"]], phone_run: [PORT, ["PHONE"]] };
 
 function addressOk(T: Txt, s: Span, anchors: Span[]) {
   if (s.label !== "ADDRESS" || HAS_LETTER.test(T.sl(s.start, s.end))) return true;
@@ -205,9 +300,8 @@ function addressOk(T: Txt, s: Span, anchors: Span[]) {
     || anchors.some((a) => a !== s && near(a, s));
 }
 
-const SHAPE_OK: Record<string, (t: string) => boolean> = { ADDRESS: () => true, EMAIL: (t) => EMAIL_SHAPE.test(t) };
+const SHAPE_OK: Record<string, (t: string) => boolean> = { ADDRESS: () => true, EMAIL: (t) => EMAIL.test(t), IP_ADDRESS: () => true };
 
-/** postprocess.refine, for the rules the shipped config uses: "shape=" with labels whose shape check is ported */
 /** postprocess._street */
 function street(T: Txt, spans: Span[]): Span[] {
   const out: Span[] = [];
@@ -226,22 +320,29 @@ function street(T: Txt, spans: Span[]): Span[] {
   return out;
 }
 
+/** postprocess.refine, for the rules the shipped configs use: "shape=" with labels whose shape check is ported, and the rules without labels */
 export function refine(T: Txt, parts: [number, number][], tags: ArrayLike<number>, validators: Span[], post: string[], labels: string[]) {
-  let shapeLabels: Set<string> | null = null, streetOn = false;
+  let shapeLabels: Set<string> | null = null;
+  const on = new Set<string>();
   for (const r of post) {
     const [name, arg] = r.split("=");
-    if (name === "street" && !arg) { streetOn = true; continue; }
+    if (!arg && (name === "street" || Object.hasOwn(TOKEN_RULES, name))) { on.add(name); continue; }
     if (name !== "shape" || !arg || arg.split("+").some((l) => !SHAPE_OK[l])) throw new Error(`post rule ${r} is not ported`);
     shapeLabels = new Set(arg.split("+")); // a later rule of the same name replaces the earlier one, as in Python's dict
   }
   let kept = decode(parts, tags, labels).filter((s) => HAS_ALNUM.test(T.sl(s.start, s.end)));
   if (shapeLabels) {
     const anchors = kept.filter((s) => s.label === "ADDRESS" && HAS_LETTER.test(T.sl(s.start, s.end)));
-    const chain = groups(T, kept);
-    kept = kept.filter((s, i) => !shapeLabels!.has(s.label) || (SHAPE_OK[s.label](chain[i]) && addressOk(T, s, anchors)));
+    const chain = groups(T, kept), times = inside(TIME, T, kept), chainOk = perChain((a, b, label) => SHAPE_OK[label](T.sl(a, b)));
+    kept = kept.filter((s, i) => !shapeLabels!.has(s.label) || (chainOk(chain[i], s.label) && addressOk(T, s, anchors) && !(s.label === "IP_ADDRESS" && times.includes(i))));
   }
-  if (streetOn) kept = street(T, kept);
-  return [kept, validators] as const;
+  if (on.has("street")) kept = street(T, kept);
+  const drop = new Set<number>();
+  for (const [name, [rx, only]] of Object.entries(TOKEN_RULES))
+    if (on.has(name)) for (const i of inside(rx, T, kept)) if (!only || only.includes(kept[i].label)) drop.add(i);
+  // what a model span marks next to a SECRET it overlaps must stay masked ("PIN: 4711 Anna Berg")
+  const secret = validators.filter((v) => v.label === "SECRET").map((v) => [v.start, v.end] as const);
+  return [outside(T, kept.filter((_, i) => !drop.has(i)), secret), validators] as const;
 }
 
 const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end;

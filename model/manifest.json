@@ -1,14 +1,14 @@
 {
- "name": "v6 (R15: round-6 labels; Bloom names; cue_id, cue_id2, email_all)",
- "config": "configs/v6.json",
+ "name": "v7 (R20: name-label fix, everyday and technical filler; round-10 rules with SECRET; wide common-word list)",
+ "config": "configs/v7.json",
  "int8_sha256": [
-  "59b108b6cbe4c8b64596b043082386a26af11495da01f2d9761f88b5afbea972",
-  "50a531b047bc5bd35192277f8fdf9845657cd10b1b76601d158b4867c348061f"
+  "fbd083957d1dd8ecc194620b1abcb8f24a33597d1612ee9798b84ceb44c84f71",
+  "60894893d001f9e4b2edb88a5c4bc2ef8158c40e5370bb2f3f4e58159075084b"
  ],
- "gazetteer_sha256": "aa21ca28df1a98ce5feb4d5c17e96d493ced0d4f09c5df72cec2b14010bbf187",
+ "gazetteer_sha256": "28f24f46452d4a0130466349b5dc09d9e2e6413ee5415b53063612b63453c6ad",
  "bloom": {
   "p": 0.0001,
-  "sha256": "52a7d547aba0953c0320a68efa87902297427f13fafadb65e78ff71c17389bbb",
+  "sha256": "51798c662474e29e91c9905d4218b23a55ba2b688dafe0cd33aa20b9627aeb84",
   "filters": [
    {
     "m": 218256,
@@ -26,25 +26,25 @@
     "offset": 170455
    },
    {
-    "m": 548768,
+    "m": 3518104,
     "k": 13,
     "offset": 192932
    },
    {
     "m": 656,
     "k": 13,
-    "offset": 261528
+    "offset": 632695
    },
    {
     "m": 1152,
     "k": 13,
-    "offset": 261610
+    "offset": 632777
    }
   ]
  },
  "members": [
   {
-   "file": "artifacts/demo/r15_policy_seed0_int8.npz",
+   "file": "artifacts/round10/r20_seed0_int8.npz",
    "tensors": {
     "emb.0.weight": {
      "dtype": "int8",
@@ -432,7 +432,7 @@
    ]
   },
   {
-   "file": "artifacts/demo/r15_policy_seed1_int8.npz",
+   "file": "artifacts/round10/r20_seed1_int8.npz",
    "tensors": {
     "emb.0.weight": {
      "dtype": "int8",
@@ -823,7 +823,7 @@
  "halo": 32,
  "core": 448,
  "feat": {
-  "gaz": "full@0.0001",
+  "gaz": "full2@0.0001",
   "word_rows": 8192,
   "word_hashes": 1,
   "suffix4": 0,
@@ -847,7 +847,7 @@
  },
  "kernel": 3,
  "bias": [
-  -0.078125,
+  0.203125,
   0.0,
   0.0,
   0.0,
@@ -870,13 +870,20 @@
   0.0
  ],
  "post": [
-  "shape=ADDRESS+EMAIL",
-  "street"
+  "shape=ADDRESS+IP_ADDRESS",
+  "street",
+  "syslog",
+  "hex",
+  "code",
+  "unit",
+  "phone_run"
  ],
  "validators": [
   "cue_id",
   "cue_id2",
-  "email_all"
+  "email_all",
+  "flex",
+  "secret"
  ],
  "labels": [
   "ADDRESS",

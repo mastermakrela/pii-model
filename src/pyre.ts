@@ -37,18 +37,20 @@ export function translate(p: string): string {
   return out;
 }
 
-/** A compiled Python pattern: search / match(pos) / finditer on UTF-16 strings. */
+/** A compiled Python pattern: search / match(pos) / fullmatch / finditer on UTF-16 strings. */
 export class Re {
-  private re: RegExp; private g: RegExp; private y: RegExp;
+  private re: RegExp; private g: RegExp; private y: RegExp; private f: RegExp;
   constructor(src: string, private icase = false, js = false) {
     const t = js ? src : translate(src), f = icase ? "ui" : "u";
     this.re = new RegExp(t, f); this.g = new RegExp(t, f + "g"); this.y = new RegExp(t, f + "y");
+    this.f = new RegExp(`^(?:${t})$`, f); // lets the pattern backtrack to the end, as fullmatch does; a match() of full length does not
   }
   // Python's re.I also equates i with dotless ı and dotted İ (JS case folding does not); same length, so offsets hold
   private src(s: string) { return this.icase ? s.replace(/[İı]/g, "i") : s; }
   search(s: string) { return this.re.exec(this.src(s)); }
   test(s: string) { return this.re.test(this.src(s)); }
   match(s: string, u = 0) { this.y.lastIndex = u; return this.y.exec(this.src(s)); }
+  full(s: string) { return this.f.test(this.src(s)); }
   all(s: string) { return [...this.src(s).matchAll(this.g)]; }
   sub(s: string, f: (m: string) => string) { if (this.icase) throw new Error("sub on re.I"); return s.replace(this.g, f); }
 }

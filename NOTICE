@@ -14,6 +14,12 @@ Attribution (CC BY)
 - oesterreich.gv.at, citizen-information pages. CC BY 4.0.
   https://www.oesterreich.gv.at/
   Licence: https://creativecommons.org/licenses/by/4.0/
+- tldr-pages team and contributors, German pages. CC BY 4.0.
+  https://github.com/tldr-pages/tldr
+  Licence: https://creativecommons.org/licenses/by/4.0/
+- The Kubernetes Authors, German documentation. CC BY 4.0.
+  https://github.com/kubernetes/website
+  Licence: https://creativecommons.org/licenses/by/4.0/
 - Tatoeba contributors, tatoeba.org, German sentences. CC BY 2.0 FR.
   https://tatoeba.org/
   Licence: https://creativecommons.org/licenses/by/2.0/fr/
@@ -26,9 +32,15 @@ Public domain / CC0 (no obligation, credited for transparency)
 - German federal laws, gesetze-im-internet.de (§ 5 UrhG).
 - German federal court decisions, rechtsprechung-im-internet.de (§ 5 UrhG).
 - Common Voice sentence collector, German (CC0 1.0). https://github.com/common-voice/common-voice
-- Wikidata name, place and street lists (CC0 1.0). https://www.wikidata.org/
+- Wikidata name, place and street lists and common nouns (CC0 1.0). https://www.wikidata.org/
+
+Permissive licences (training text only, not included here; credited for transparency)
+- OpenAssistant oasst2, German messages (Apache-2.0). https://huggingface.co/datasets/OpenAssistant/oasst2
+- German interface texts of VS Code, Rocket.Chat, Gitea, Kanboard, grocy, Uptime Kuma, WSL, Shopware (MIT), Chromium (BSD-3-Clause),
+  Android, Thunderbird for Android, Zulip, Apache Superset, Keycloak and Jitsi Meet (Apache-2.0).
 
 Tools
+- nym-pii-multilingual (MIT) marked names in some of the training texts. https://huggingface.co/Wismut/nym-pii-multilingual
 - Faker (MIT) generated the fake names, streets and cities in our synthetic training documents.
 
 The demo page (demo/) bundles Fira Sans and Source Serif 4, both under the SIL Open Font License 1.1;

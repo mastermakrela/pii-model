@@ -154,6 +154,7 @@ mark {
 [data-label="DATE_OF_BIRTH"] { --h: 95; }
 [data-label="IP_ADDRESS"] { --h: 180; }
 [data-label="LICENSE_PLATE"] { --h: 120; }
+[data-label="SECRET"] { --h: 0; }
 
 .ph {
   background: var(--tape); color: var(--tape-text);
@@ -323,7 +324,7 @@ footer p { margin: 0; }
 
     <section class="sec" aria-labelledby="proof-h">
       <div class="sec-head">
-        <h2 id="proof-h" data-t="proofH">Tested once, on texts it had never seen</h2>
+        <h2 id="proof-h" data-t="proofH">Tested on texts it had never seen</h2>
         <p data-t="proofIntro"></p>
       </div>
       <dl class="proof">
@@ -348,7 +349,7 @@ footer p { margin: 0; }
       </section>
 
       <section aria-labelledby="labels-h">
-        <div class="sec-head"><h2 id="labels-h" data-t="labelsH">Ten kinds of personal data</h2></div>
+        <div class="sec-head"><h2 id="labels-h" data-t="labelsH">Eleven kinds of data it masks</h2></div>
         <ul class="labels" id="labels"></ul>
         <p class="keep" data-t="keep"></p>
       </section>
@@ -391,13 +392,11 @@ footer p { margin: 0; }
 <script>
 // Every figure on the page, as the reports state it. Both languages format from here.
 const N = {
-  // V3_REPORT.md "Test" (scored once, 2026-11-22), artifacts/v3plan/test_v5.md
-  leak: 3.2, devLeak: 3.2, alarms: 13.0, devAlarms: 16.8, flagged: 30.5, flaggedN: 71, flaggedOf: 233, devFlagged: 33.1,
-  testV2Leak: 1.3, testOldLeak: 2.1, testPersonAlarms: 6.3,
-  // V3_REPORT.md "Browser port" and "Result"
-  int8: 2.7, download: 3.2, tenPages: 0.8, parity: 1113,
-  // V3_REPORT.md "Still weak": synth4_val (forms, a validation set), validators alone on dev_v3_clean, alarm spans by label
-  formsLeak: 8.8, v4FormsLeak: 7.0, validatorAlarms: 0.7, personSpans: 86, idSpans: 37,
+  // training repo, ROUND11_PLAN.md: leak on test_v4 (scored once for this version, 2026-12-22), the rest on dev and validation sets
+  leak: 2.1, devLeak: 1.6, alarms: 4.2, flagged: 14.3, flaggedN: 34, flaggedOf: 238, webAlarms: 9.9,
+  int8: 2.8, download: 3.5, lists: 633, tenPages: 2.5, parity: 1432,
+  // synth4_val (forms, a validation set); validators alone and alarm spans on dev_v3_clean
+  formsLeak: 6.9, validatorAlarms: 0.1, personSpans: 17, alarmSpans: 37,
   // REQUIREMENTS.md
   target: 0.2,
 };
@@ -408,19 +407,21 @@ const HISTORY = [
   { run: "v2", set: "test_v2", leak: [[3.1], 1], alarms: [[23.4], 1], flagged: [[54.2], 1] },
   { run: "v3", set: "dev_v3", leak: [[4.7, 5.0], 1], alarms: [[72, 109], 0], flagged: [[66, 79], 0] },
   { run: "v4", set: "dev_v3", leak: [[4.9], 1], alarms: [[19.0], 1], flagged: [[35.1], 1] },
-  { run: "v5", set: "test_v3", leak: [[3.2], 1], alarms: [[13.0], 1], flagged: [[30.5], 1], now: true },
+  { run: "v5", set: "test_v3", leak: [[3.2], 1], alarms: [[13.0], 1], flagged: [[30.5], 1] },
+  { run: "v6", set: "test_v4, dev_v3", leak: [[2.3], 1], alarms: [[14.3], 1], flagged: [[29.0], 1] },
+  { run: "v7", set: "test_v4, dev_v3", leak: [[2.1], 1], alarms: [[4.2], 1], flagged: [[14.3], 1], now: true },
 ];
 const LABELS = [
   ["PERSON", "Henrike Weißenfels"], ["ADDRESS", "Kastanienallee 41, 10435 Berlin"], ["EMAIL", "h.weissenfels@web.de"],
   ["PHONE", "030 4471 2398"], ["DATE_OF_BIRTH", "14.02.1987"], ["ID_NUMBER", "45 803 371 295"], ["IBAN", "DE89 3704 0044 0532 0130 00"],
-  ["PAYMENT_CARD", "4539 1488 0343 6467"], ["LICENSE_PLATE", "B-MK 4721"], ["IP_ADDRESS", "192.168.178.24"],
+  ["PAYMENT_CARD", "4539 1488 0343 6467"], ["LICENSE_PLATE", "B-MK 4721"], ["IP_ADDRESS", "192.168.178.24"], ["SECRET", "Regenschirm_508!"],
 ];
 
 const T = {
   en: {
     title: "German PII masker", brand: "German PII masker", langGroup: "Language",
     h1: "Mask personal data in German text before it leaves the browser.",
-    lede: "Whatever you send to an AI provider, the provider sees. This small model finds names, addresses, IBANs and seven other kinds of personal data in German text and swaps them for placeholders like <span class=\"ph\">[PERSON_1]</span>. The mapping stays in the browser, so the provider’s answer can be turned back into the real names.",
+    lede: "Whatever you send to an AI provider, the provider sees. This small model finds names, addresses, IBANs and eight other kinds of sensitive data in German text and swaps them for placeholders like <span class=\"ph\">[PERSON_1]</span>. The mapping stays in the browser, so the provider’s answer can be turned back into the real names.",
     tryH: "Try it", examples: "Examples", inputLabel: "Text to check",
     hint: "Separate documents with a line of three dashes (<code>---</code>).",
     views: "Views", tabFound: "Found", tabMasked: "Masked", tabList: "List",
@@ -430,37 +431,38 @@ const T = {
     noText: "No text", noSpans: "Nothing found", running: "Running…",
     statusBrowser: "{n} found in {ms}, in this browser", statusServer: "{n} found in {ms}, on the local server",
     loaded: "Model loaded in {ms}", workerFailed: "The in-browser model did not load ({err}).",
-    proofH: "Tested once, on texts it had never seen",
-    proofIntro: "The test texts were written by AI writers for this project, in the style of real user files, and stayed sealed until the model was final. They were scored once, on 22 November 2026.",
-    leakWhat: "of personal-data characters stay visible after masking", leakSrc: "test_v3_pii. Dev set: {devLeak}.",
-    alarmsWhat: "false alarms per 10 pages of text without personal data", alarmsSrc: "test_v3_clean, a page is 3,000 characters. Dev set: {devAlarms}.",
-    flaggedWhat: "of files without personal data get at least one false alarm", flaggedSrc: "{flaggedN} of {flaggedOf} files in test_v3_clean. Dev set: {devFlagged}.",
-    proofAfter: "The test numbers match the dev numbers, so the dev numbers were not over-tuned. On two older test sets that earlier rounds had already used, {testV2Leak} (test_v2) and {testOldLeak} (test_old) of personal-data characters stay visible.",
-    proofMeaning: "So the masker catches most personal data, but about a third of clean files still get an alarm. It is a first pass the user checks: show the masked text before sending, so they can fix it.",
+    noModel: "The in-browser model did not load ({err}). The text was not checked, and it has not left this browser.",
+    proofH: "Tested on texts it had never seen",
+    proofIntro: "The leak comes from 684 German documents that were kept out of training and tuning (the open syntriq benchmark, written by another AI model). This version was scored on them once, on 22 December 2026. The version before it had been scored there too, so it is good evidence, not a perfect proof.",
+    leakWhat: "of personal-data characters stay visible after masking", leakSrc: "test_v4. Dev set: {devLeak}.",
+    alarmsWhat: "false alarms per 10 pages of text without personal data", alarmsSrc: "dev_v3_clean, texts we also used to improve the model. A page is 3,000 characters.",
+    flaggedWhat: "of files without personal data get at least one false alarm", flaggedSrc: "{flaggedN} of {flaggedOf} files in dev_v3_clean.",
+    proofAfter: "The alarm numbers flatter the model, because we looked at those texts. On 1,500 web pages nobody tuned on, it marks {webAlarms} names per 10 pages that a 1,000 times larger name model does not see. Some of them are real names the larger model missed.",
+    proofMeaning: "So the masker catches most personal data, but {flagged} of clean files still get an alarm. It is a first pass the user checks: show the masked text before sending, so they can fix it.",
     sizeH: "Small enough to ship with a web page",
     int8What: "model weights, stored as 8-bit integers", int8Src: "Two trained copies, averaged when they run.",
-    downloadWhat: "total download, with the name list", downloadSrc: "The name list ships as Bloom filters (262 KB); Python looks it up in the same filters, so the tags match.",
+    downloadWhat: "total download, with the name list", downloadSrc: "The name list ships as Bloom filters ({lists}); Python looks it up in the same filters, so the tags match.",
     speedWhat: "for 10 pages, in a Web Worker", speedSrc: "Checked in Chrome. Not yet tried in Firefox or Safari.",
     parityWhat: "texts give the same tags, spans and masked text in the browser as in Python", paritySrc: "TypeScript with no runtime library: a hand-written forward pass.",
     thisPage: "The box at the top runs in this browser. Neither the text nor the mapping leaves it.",
-    labelsH: "Ten kinds of personal data",
+    labelsH: "Eleven kinds of data it masks",
     desc: {
       PERSON: "Names of people, without titles", ADDRESS: "Street and number, postcode and city; company addresses too",
       EMAIL: "Every e-mail address, company ones like info@ too", PHONE: "Phone numbers, but not service hotlines like 0800",
       DATE_OF_BIRTH: "Birth dates; other dates stay", ID_NUMBER: "Tax ID and tax number, social security, ID card, passport, driving licence",
       IBAN: "Every IBAN, checked by its checksum", PAYMENT_CARD: "Full card numbers, checked by the Luhn rule",
-      LICENSE_PLATE: "Number plates", IP_ADDRESS: "IPv4 and IPv6 addresses",
+      LICENSE_PLATE: "Number plates", IP_ADDRESS: "IPv4 and IPv6 addresses", SECRET: "Passwords, keys and tokens, by rules only. It misses many of them",
     },
     keep: "Left as they are, to keep the context: company names, service hotlines, order and invoice numbers, other dates, ages and cities on their own.",
     limitsH: "What it still gets wrong",
     lim1H: "Names without a cue",
     lim1: "In <q lang=\"de\">Klaus Wald hat angerufen</q> nothing around the name says it is one: no “Herr”, no “Name:”, no greeting. That is still the hard case, and names are still the largest source of leaked characters.",
     lim2H: "Forms and tables leak more",
-    lim2: "On the generated forms and tables (synth4_val, a validation set), {formsLeak} of personal-data characters stay visible, against {v4FormsLeak} for v4.",
+    lim2: "On the generated forms and tables (synth4_val, a validation set), {formsLeak} of personal-data characters stay visible.",
     lim3H: "Most false alarms come from the model, names most of all",
-    lim3: "The checksum and format rules alone raise {validatorAlarms} alarms per 10 pages on the new dev texts. The rest comes from the model, and its alarm spans there are mostly PERSON ({personSpans}), then ID_NUMBER ({idSpans}), ADDRESS (10), PHONE (8) and PAYMENT_CARD (8). On the test texts, {testPersonAlarms} of the {alarms} alarms per 10 pages are names.",
+    lim3: "The checksum and format rules alone raise {validatorAlarms} alarms per 10 pages on the clean dev texts. Of all {alarmSpans} alarms there, {personSpans} are names.",
     lim4H: "The alarm target is out of reach",
-    lim4: "The first requirement was at most {target} false alarms per 10 pages, because one alarm every 50 pages already flags one 10-page file in five. The checksum and format rules alone exceed that, so the masker cannot block or mask without the user looking.",
+    lim4: "The first requirement was at most {target} false alarms per 10 pages, because one alarm every 50 pages already flags one 10-page file in five. The checksum and format rules alone stay below that ({validatorAlarms}); the model does not, so the masker cannot block or mask without the user looking.",
     lim5H: "Indirect clues are out of scope",
     lim5: "“The only dentist in X” points to a person without naming them. Masking is data minimisation, not a guarantee.",
     runsH: "Earlier runs",
@@ -472,6 +474,8 @@ const T = {
       v3: "Everyday text (news, sentences, admin pages) as clean filler. Not scored on test",
       v4: "Names in sentences and news marked, company phones are PHONE, two seeds averaged, full name list. Dev only",
       v5: "Chat texts, street rule, two-anchor bias",
+      v6: "Customer and member numbers, every e-mail address, name list as Bloom filters",
+      v7: "Everyday and technical text as filler, name labels fixed, wider word list, passwords and keys by rule",
     },
     compareRun: "Compare all runs on this text", diffAgainst: "Diff against",
     spans1: "span", spansN: "spans", notAll: "not found by all", vs: "vs {name}",
@@ -481,7 +485,7 @@ const T = {
   de: {
     title: "PII-Maskierer für Deutsch", brand: "PII-Maskierer für Deutsch", langGroup: "Sprache",
     h1: "Personenbezogene Daten in deutschen Texten maskieren, bevor sie den Browser verlassen.",
-    lede: "Was an einen KI-Anbieter geht, sieht der Anbieter. Dieses kleine Modell findet Namen, Anschriften, IBANs und sieben weitere Arten personenbezogener Daten in deutschen Texten und ersetzt sie durch Platzhalter wie <span class=\"ph\">[PERSON_1]</span>. Die Zuordnung bleibt im Browser, so lässt sich die Antwort des Anbieters wieder mit den echten Namen lesen.",
+    lede: "Was an einen KI-Anbieter geht, sieht der Anbieter. Dieses kleine Modell findet Namen, Anschriften, IBANs und acht weitere Arten sensibler Daten in deutschen Texten und ersetzt sie durch Platzhalter wie <span class=\"ph\">[PERSON_1]</span>. Die Zuordnung bleibt im Browser, so lässt sich die Antwort des Anbieters wieder mit den echten Namen lesen.",
     tryH: "Ausprobieren", examples: "Beispiele", inputLabel: "Zu prüfender Text",
     hint: "Dokumente mit einer Zeile aus drei Strichen trennen (<code>---</code>).",
     views: "Ansichten", tabFound: "Gefunden", tabMasked: "Maskiert", tabList: "Liste",
@@ -491,37 +495,38 @@ const T = {
     noText: "Kein Text", noSpans: "Nichts gefunden", running: "Läuft…",
     statusBrowser: "{n} Funde in {ms}, in diesem Browser", statusServer: "{n} Funde in {ms}, auf dem lokalen Server",
     loaded: "Modell geladen in {ms}", workerFailed: "Das Modell im Browser ließ sich nicht laden ({err}).",
-    proofH: "Einmal getestet, an Texten, die es nie gesehen hatte",
-    proofIntro: "Die Testtexte schrieben KI-Autoren für dieses Projekt, im Stil echter Nutzerdateien. Sie blieben versiegelt, bis das Modell fertig war, und wurden einmal ausgewertet, am 22. November 2026.",
-    leakWhat: "der Zeichen personenbezogener Daten bleiben nach dem Maskieren sichtbar", leakSrc: "test_v3_pii. Dev-Set: {devLeak}.",
-    alarmsWhat: "Fehlalarme je 10 Seiten Text ohne personenbezogene Daten", alarmsSrc: "test_v3_clean, eine Seite hat 3.000 Zeichen. Dev-Set: {devAlarms}.",
-    flaggedWhat: "der Dateien ohne personenbezogene Daten bekommen mindestens einen Fehlalarm", flaggedSrc: "{flaggedN} von {flaggedOf} Dateien in test_v3_clean. Dev-Set: {devFlagged}.",
-    proofAfter: "Die Testwerte stimmen mit den Dev-Werten überein, die Dev-Werte waren also nicht überangepasst. Auf zwei älteren Testsets, die frühere Runden schon genutzt hatten, bleiben {testV2Leak} (test_v2) und {testOldLeak} (test_old) der Zeichen sichtbar.",
-    proofMeaning: "Der Maskierer erwischt also die meisten personenbezogenen Daten, aber etwa jede dritte saubere Datei bekommt noch einen Alarm. Er ist ein erster Durchgang, den der Nutzer prüft: den maskierten Text vor dem Senden zeigen, damit er ihn korrigieren kann.",
+    noModel: "Das Modell im Browser ließ sich nicht laden ({err}). Der Text wurde nicht geprüft, und er hat diesen Browser nicht verlassen.",
+    proofH: "Getestet an Texten, die es nie gesehen hatte",
+    proofIntro: "Das Leck wurde an 684 deutschen Dokumenten gemessen, die weder im Training noch beim Einstellen vorkamen (der offene syntriq-Benchmark, geschrieben von einem anderen KI-Modell). Diese Version wurde dort einmal ausgewertet, am 22. Dezember 2026. Auch die Version davor lief schon darauf, also ist es ein guter Beleg, kein perfekter Beweis.",
+    leakWhat: "der Zeichen personenbezogener Daten bleiben nach dem Maskieren sichtbar", leakSrc: "test_v4. Dev-Set: {devLeak}.",
+    alarmsWhat: "Fehlalarme je 10 Seiten Text ohne personenbezogene Daten", alarmsSrc: "dev_v3_clean, Texte, mit denen wir das Modell auch verbessert haben. Eine Seite hat 3.000 Zeichen.",
+    flaggedWhat: "der Dateien ohne personenbezogene Daten bekommen mindestens einen Fehlalarm", flaggedSrc: "{flaggedN} von {flaggedOf} Dateien in dev_v3_clean.",
+    proofAfter: "Die Alarmwerte schmeicheln dem Modell, denn diese Texte kannten wir. Auf 1.500 Webseiten, mit denen niemand etwas eingestellt hat, markiert es {webAlarms} Namen je 10 Seiten, die ein 1.000-mal größeres Namensmodell nicht sieht. Einige davon sind echte Namen, die das größere Modell übersehen hat.",
+    proofMeaning: "Der Maskierer erwischt also die meisten personenbezogenen Daten, aber {flagged} der sauberen Dateien bekommen noch einen Alarm. Er ist ein erster Durchgang, den der Nutzer prüft: den maskierten Text vor dem Senden zeigen, damit er ihn korrigieren kann.",
     sizeH: "Klein genug für eine Webseite",
     int8What: "Modellgewichte, als 8-Bit-Ganzzahlen gespeichert", int8Src: "Zwei trainierte Kopien, beim Ausführen gemittelt.",
-    downloadWhat: "Download insgesamt, mit der Namensliste", downloadSrc: "Die Namensliste kommt als Bloom-Filter (262 KB); Python schlägt in denselben Filtern nach, die Tags stimmen also überein.",
+    downloadWhat: "Download insgesamt, mit der Namensliste", downloadSrc: "Die Namensliste kommt als Bloom-Filter ({lists}); Python schlägt in denselben Filtern nach, die Tags stimmen also überein.",
     speedWhat: "für 10 Seiten, in einem Web Worker", speedSrc: "In Chrome geprüft. In Firefox und Safari noch nicht ausprobiert.",
     parityWhat: "Texte ergeben im Browser dieselben Tags, Spans und maskierten Texte wie in Python", paritySrc: "TypeScript ohne Laufzeitbibliothek: ein handgeschriebener Forward-Pass.",
     thisPage: "Das Feld oben läuft in diesem Browser. Weder der Text noch die Zuordnung verlassen ihn.",
-    labelsH: "Zehn Arten personenbezogener Daten",
+    labelsH: "Elf Arten von Daten, die es maskiert",
     desc: {
       PERSON: "Namen von Menschen, ohne Titel", ADDRESS: "Straße und Hausnummer, PLZ und Ort; auch Firmenanschriften",
       EMAIL: "Jede E-Mail-Adresse, auch Firmenadressen wie info@", PHONE: "Telefonnummern, aber keine Service-Hotlines wie 0800",
       DATE_OF_BIRTH: "Geburtsdaten; andere Daten bleiben", ID_NUMBER: "Steuer-ID und Steuernummer, Sozialversicherung, Ausweis, Pass, Führerschein",
       IBAN: "Jede IBAN, per Prüfsumme geprüft", PAYMENT_CARD: "Vollständige Kartennummern, per Luhn-Regel geprüft",
-      LICENSE_PLATE: "Kfz-Kennzeichen", IP_ADDRESS: "IPv4- und IPv6-Adressen",
+      LICENSE_PLATE: "Kfz-Kennzeichen", IP_ADDRESS: "IPv4- und IPv6-Adressen", SECRET: "Passwörter, Schlüssel und Tokens, nur per Regel. Viele übersieht es",
     },
     keep: "Bleiben stehen, damit der Kontext erhalten bleibt: Firmennamen, Service-Hotlines, Bestell- und Rechnungsnummern, andere Daten, Altersangaben und Orte allein.",
     limitsH: "Was noch nicht klappt",
     lim1H: "Namen ohne Hinweis",
     lim1: "In <q lang=\"de\">Klaus Wald hat angerufen</q> zeigt nichts um den Namen herum, dass es einer ist: kein „Herr“, kein „Name:“, keine Anrede. Das bleibt der schwierige Fall, und Namen sind weiter die größte Quelle sichtbar gebliebener Zeichen.",
     lim2H: "Bei Formularen und Tabellen bleibt mehr sichtbar",
-    lim2: "Auf den erzeugten Formularen und Tabellen (synth4_val, ein Validierungsset) bleiben {formsLeak} der Zeichen sichtbar, bei v4 waren es {v4FormsLeak}.",
+    lim2: "Auf den erzeugten Formularen und Tabellen (synth4_val, ein Validierungsset) bleiben {formsLeak} der Zeichen sichtbar.",
     lim3H: "Die meisten Fehlalarme kommen vom Modell, am häufigsten bei Namen",
-    lim3: "Die Prüfsummen- und Formatregeln allein lösen {validatorAlarms} Alarme je 10 Seiten auf den neuen Dev-Texten aus. Der Rest kommt vom Modell, und seine Alarm-Spans sind dort meist PERSON ({personSpans}), dann ID_NUMBER ({idSpans}), ADDRESS (10), PHONE (8) und PAYMENT_CARD (8). Auf den Testtexten sind {testPersonAlarms} der {alarms} Alarme je 10 Seiten Namen.",
+    lim3: "Die Prüfsummen- und Formatregeln allein lösen {validatorAlarms} Alarme je 10 Seiten auf den sauberen Dev-Texten aus. Von allen {alarmSpans} Alarmen dort sind {personSpans} Namen.",
     lim4H: "Das Alarm-Ziel ist außer Reichweite",
-    lim4: "Die erste Anforderung waren höchstens {target} Fehlalarme je 10 Seiten, denn schon ein Alarm alle 50 Seiten markiert jede fünfte 10-seitige Datei. Die Prüfsummen- und Formatregeln allein liegen darüber, also kann der Maskierer nicht sperren oder maskieren, ohne dass der Nutzer hinsieht.",
+    lim4: "Die erste Anforderung waren höchstens {target} Fehlalarme je 10 Seiten, denn schon ein Alarm alle 50 Seiten markiert jede fünfte 10-seitige Datei. Die Prüfsummen- und Formatregeln allein bleiben darunter ({validatorAlarms}), das Modell nicht. Also kann der Maskierer nicht sperren oder maskieren, ohne dass der Nutzer hinsieht.",
     lim5H: "Indirekte Hinweise sind nicht abgedeckt",
     lim5: "„Die einzige Zahnärztin in X“ zeigt auf eine Person, ohne sie zu nennen. Maskieren ist Datenminimierung, keine Garantie.",
     runsH: "Frühere Läufe",
@@ -533,6 +538,8 @@ const T = {
       v3: "Alltagstexte (Nachrichten, Sätze, Behördenseiten) als sauberer Füllstoff. Nicht auf Test bewertet",
       v4: "Namen in Sätzen und Nachrichten markiert, Firmentelefonnummern sind PHONE, zwei Seeds gemittelt, volle Namensliste. Nur Dev",
       v5: "Chat-Texte, Straßenregel, Bias mit zwei Ankern",
+      v6: "Kunden- und Mitgliedsnummern, jede E-Mail-Adresse, Namensliste als Bloom-Filter",
+      v7: "Alltags- und Techniktexte als Füllstoff, Namens-Labels korrigiert, größere Wortliste, Passwörter und Schlüssel per Regel",
     },
     compareRun: "Alle Läufe auf diesem Text vergleichen", diffAgainst: "Vergleichen mit",
     spans1: "Span", spansN: "Spans", notAll: "nicht von allen gefunden", vs: "ggü. {name}",
@@ -606,12 +613,12 @@ const fmtMs = (ms) => (ms < 10 ? num(ms, 1) : num(Math.round(ms), 0)) + " ms";
 const fmtMB = (b) => num(b / 1e6, 1) + " MB";
 function facts() {
   return {
-    leak: pct(N.leak), devLeak: pct(N.devLeak), alarms: num(N.alarms, 1), devAlarms: num(N.devAlarms, 1), flagged: pct(N.flagged),
-    flaggedN: N.flaggedN, flaggedOf: N.flaggedOf, devFlagged: pct(N.devFlagged), testV2Leak: pct(N.testV2Leak), testOldLeak: pct(N.testOldLeak),
-    testPersonAlarms: num(N.testPersonAlarms, 1), int8: num(N.int8, 1) + " MB", download: num(N.download, 1) + " MB",
+    leak: pct(N.leak), devLeak: pct(N.devLeak), alarms: num(N.alarms, 1), flagged: pct(N.flagged),
+    flaggedN: N.flaggedN, flaggedOf: N.flaggedOf, webAlarms: num(N.webAlarms, 1),
+    int8: num(N.int8, 1) + " MB", download: num(N.download, 1) + " MB",
     tenPages: (lang === "de" ? "ca. " : "about ") + num(N.tenPages, 1) + " s", parity: num(N.parity, 0),
-    formsLeak: pct(N.formsLeak), v4FormsLeak: pct(N.v4FormsLeak), validatorAlarms: num(N.validatorAlarms, 1),
-    personSpans: N.personSpans, idSpans: N.idSpans, target: num(N.target, 1),
+    formsLeak: pct(N.formsLeak), validatorAlarms: num(N.validatorAlarms, 1),
+    personSpans: N.personSpans, alarmSpans: N.alarmSpans, lists: num(N.lists, 0) + " KB", target: num(N.target, 1),
   };
 }
 const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (m, k) => k in vars ? vars[k] : m);
@@ -673,6 +680,8 @@ function highlighted(r, shared) {
 
 // --- engines --------------------------------------------------------------------------------------------------
 // The try-it box runs the shipped model in a Web Worker; if it cannot load, a local server (the training repo's demo/server.py) takes over.
+// Any other host must never receive the text.
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 let worker = null, wseq = 0, engine = "browser", workerError = null;
 const wpending = new Map();
 function useServer(err) {
@@ -697,6 +706,7 @@ const viaWorker = (text, shared) => new Promise((resolve, reject) => {
   worker.postMessage({ id, text, shared });
 });
 async function post(text, model, shared = $("shared").checked) {
+  if (!LOCAL) throw new Error("noModel");
   const t0 = performance.now();
   const res = await fetch("detect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, model, shared }) });
   const body = await res.json();
@@ -709,7 +719,7 @@ let statusState = null;  // re-rendered on language change
 function renderStatus() {
   const s = $("status"), st = statusState;
   if (!st) return s.replaceChildren();
-  if (st.error) return s.replaceChildren(el("span", { className: "error", textContent: st.error }));
+  if (st.error) return s.replaceChildren(el("span", { className: "error", textContent: t(st.error, { err: workerError }) }));
   const line = t(st.where === "browser" ? "statusBrowser" : "statusServer", { n: st.n, ms: fmtMs(st.ms) });
   s.replaceChildren(line);
   s.title = st.where === "browser" && loadMs != null ? t("loaded", { ms: fmtMs(loadMs) }) : workerError ? t("workerFailed", { err: workerError }) : "";
@@ -750,7 +760,7 @@ async function run() {
       try { r = await viaWorker(text, shared); loadMs = r.loadMs; }
       catch (e) { if (engine === "browser") useServer(e); where = "server"; }
     }
-    if (where === "server") r = await post(text, "v6", shared);
+    if (where === "server") r = await post(text, "v7", shared);
     if (id !== seq) return;
     last = r;
     statusState = { where, n: r.spans.length, ms: r.ms };
@@ -858,7 +868,7 @@ applyLang();
 $("examples").firstChild.click();
 (async () => {
   try {
-    if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) throw new Error("static host");
+    if (!LOCAL) throw new Error("static host");
     models = await (await fetch("models")).json();
     renderModelMenu();
   } catch {  // no local Python server (the static page): the comparison has nothing to run

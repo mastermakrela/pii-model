@@ -8,6 +8,8 @@ const CHAR_MAP: Record<string, string> = Object.fromEntries(
   Object.entries(rules.char_map).map(([k, v]) => [String.fromCodePoint(+k), v]),
 );
 const CHARS = new RegExp(`[${Object.keys(CHAR_MAP).map((c) => `\\u{${c.codePointAt(0)!.toString(16)}}`).join("")}]`, "gu");
+/** scripts/normalize.py compose: raw input only. It changes lengths, so offsets count from its result. */
+export const compose = (t: string) => t.replace(/[\u00ad\u200b\u200c\u2060\ufeff]/g, "").normalize("NFC");
 export const normalize = (t: string) => t.replace(CHARS, (c) => CHAR_MAP[c]).replaceAll("\\n", " \n");
 
 const PART = re(rules.patterns.features.PART as [string, boolean]);
@@ -171,6 +173,13 @@ export class Tagger {
   constructor(readonly man: Manifest, weights: ArrayBuffer, gazetteer: ArrayBuffer) {
     const expected = ["word", "prefix", "suffix", "shape", "len_gap", "gaz"];
     if (man.columns.join() !== expected.join()) throw new Error(`feature columns ${man.columns} are not ported`);
+    // a cut-off file or an error page in its place would otherwise load and only lower recall
+    const last = man.bloom.filters.at(-1)!;
+    const sizes = { "weights.bin": [weights.byteLength, Math.max(...man.members.flatMap((m) => Object.values(m.tensors)
+      .map((t) => t.offset + (t.dtype === "float32" ? 4 : 1) * t.shape.reduce((a, b) => a * b, 1))))],
+      "gazetteer.bloom": [gazetteer.byteLength, last.offset + Math.ceil(last.m / 8)] };
+    for (const [file, [got, want]] of Object.entries(sizes))
+      if (got !== want) throw new Error(`${file} has ${got} bytes, the manifest expects ${want}`);
     this.members = man.members.map((m) => new Member(m, weights));
     if (this.members[0].t["norms.0.weight"].length % 4) throw new Error("the conv loop needs a width divisible by 4");
     this.gaz = new Gazetteer(new Uint8Array(gazetteer), man.bloom.filters);

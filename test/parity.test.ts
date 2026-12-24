@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 import rules from "../model/rules.json";
 import { detect } from "../src/detect";
+import { maskMany, restore } from "../src/mask";
 import { Txt } from "../src/pyre";
 import { find, ipv6Ok, merge, refine } from "../src/rules";
 import { normalize, split, Tagger, type Span } from "../src/tagger";
@@ -50,6 +51,7 @@ test.skipIf(!haveFixtures)("parity with Python on every stage", () => {
       if (!eq(arr(merge(model, validators)), py.merged)) { n.merge++; bad.push(`merge ${row.id}/${i}`); }
     });
     n.tag_texts += +tagDiff;
+    const pyMerged = row.docs.map((d: { merged: [number, number, string][] }) => d.merged.map(([start, end, label]) => ({ start, end, label })));
     const out = detect(tagger, row.raw);
     const e2e = (ok: boolean, k: "spans" | "masked" | "mappings" | "roundtrip") => {
       if (ok) return;
@@ -58,7 +60,9 @@ test.skipIf(!haveFixtures)("parity with Python on every stage", () => {
     };
     e2e(eq(out.spans.map((s) => [s.start, s.end, s.label, s.source]), row.spans), "spans");
     e2e(out.masked === row.masked && out.restored === row.restored, "masked");
-    e2e(eq(out.mappings, row.mappings), "mappings");
+    // the fixture's mappings are cut from the normalised text; those of detect() from the input, which out.restored covers
+    e2e(eq(maskMany(row.norm.split(rules.doc_sep), pyMerged).map(([, mp]) => mp), row.mappings), "mappings");
+    e2e(restore(out.masked, out.mapping, out.masked) === out.text, "mappings");
     e2e(detect(tagger, row.raw, false).masked === row.masked_unshared, "masked");
     e2e(out.roundtrip === row.roundtrip && out.roundtrip, "roundtrip");
   }
