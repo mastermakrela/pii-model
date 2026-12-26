@@ -7,6 +7,7 @@ type Exports = {
   memory: WebAssembly.Memory;
   __wasm_call_ctors(): void; // Blood's docs ask for one call before anything else
   blood_alloc(bytes: number, align: number): number;
+  blood_free(ptr: number, bytes: number): void;
   // a Blood slice crosses as (pointer, length)
   layer(h: number, hn: number, z: number, zn: number, w: number, wn: number, t: number, d: number, k: number, dil: number): void;
   head(h: number, hn: number, z: number, zn: number, out: number, on: number, w: number, wn: number, t: number, d: number): void;
@@ -15,14 +16,12 @@ type Slice = [ptr: number, length: number];
 
 export class Kernel {
   private weights = new Map<Member, { layers: Slice[]; head: Slice }>();
-  private h: number;
-  private z: number;
-  private out: number;
+  private room = 0; // rows the buffers hold
+  private h = 0;
+  private z = 0;
+  private out = 0;
 
-  private constructor(private e: Exports, members: Member[], readonly maxRows: number, private D: number) {
-    this.h = this.alloc(maxRows * D);
-    this.z = this.alloc(maxRows * D);
-    this.out = this.alloc(maxRows * BLOCK);
+  private constructor(private e: Exports, members: Member[], private maxRows: number, private D: number) {
     for (const m of members) {
       const { t } = m, K = m.m.tensors["convs.0.weight"].shape[2];
       this.weights.set(m, {
@@ -57,7 +56,20 @@ export class Kernel {
     return [ptr, n];
   }
 
-  /** the input rows, zeroed: add the embeddings here, then call logits() */
+  /** makes room for T rows, false if there is none. The buffers grow with the longest window so far: a short text does not pay for a full one */
+  fits(T: number) {
+    if (T <= this.room) return true;
+    if (T > this.maxRows) return false;
+    const { e, D } = this, bytes = (rows: number) => rows * (2 * D + BLOCK) * 4, room = Math.min(this.maxRows, Math.max(T, 2 * this.room));
+    if (this.room) e.blood_free(this.h, bytes(this.room));
+    this.h = e.blood_alloc(bytes(room), 16) >>> 0;
+    this.room = this.h ? room : 0;
+    this.z = this.h + room * D * 4;
+    this.out = this.z + room * D * 4;
+    return this.h > 0;
+  }
+
+  /** the input rows, zeroed, once fits(T): add the embeddings here, then call logits() */
   rows(T: number) {
     return new Float32Array(this.e.memory.buffer, this.h, T * this.D).fill(0);
   }

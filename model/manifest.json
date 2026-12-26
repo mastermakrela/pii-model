@@ -821,7 +821,7 @@
   }
  ],
  "halo": 32,
- "core": 448,
+ "core": 1984,
  "feat": {
   "gaz": "full2@0.0001",
   "word_rows": 8192,

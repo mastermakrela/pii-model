@@ -210,7 +210,7 @@ export class Tagger {
   /** logits + bias of parts [lo, hi): mean of the members, then the O-bias, as NumpyTagger.tags */
   logits(x: Int32Array, lo: number, hi: number) {
     const nt = this.man.tags.length, out = new Float32Array((hi - lo) * nt);
-    const kernel = this.kernel && hi - lo <= this.kernel.maxRows ? this.kernel : undefined; // its buffers have a fixed size
+    const kernel = this.kernel?.fits(hi - lo) ? this.kernel : undefined;
     for (const m of this.members) {
       const l = m.logits(x, 6, lo, hi, nt, kernel);
       for (let i = 0; i < out.length; i++) out[i] += l[i];
